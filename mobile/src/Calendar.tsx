@@ -1,7 +1,7 @@
 import {Pressable, Text, View} from "./Appearance";
 import React, {useContext, useState} from "react";
 import { StyleSheet, useWindowDimensions} from "react-native";
-import {ElderPages, ElderViewport} from "./ElderPages";
+import {ElderRecordList, ElderViewport} from "./ElderPages";
 import {BackButton, colors, localInput, styles as s} from "./ui";
 import {todaySP} from "./validation";
 import {AppIcon} from "./Visual";
@@ -74,7 +74,9 @@ export function ElderCalendar({appointments, onOpenAppointments, onBack}:{
   const events=<View style={{gap:6}}>
     <Text style={[s.muted,{fontWeight:"700"}]} accessibilityLiveRegion="polite">{dayFormat.format(date)}</Text>
     {!byDate.has(selected)&&<Text style={s.text}>Nenhuma consulta para este dia.</Text>}
-    <ElderPages key={selected} label="Consulta">{(byDate.get(selected)??[]).map(item=>
+    <ElderRecordList key={selected} label="Consultas" estimatedRowHeight={70}
+      reservedHeight={split ? 144 : 166 + Math.ceil((leading+monthLength)/7) * cellHeight}>
+      {(byDate.get(selected)??[]).map(item=>
       <View key={item.id} style={styles.event}>
         <Text style={styles.time}>{localInput(item.scheduled_at).slice(11,16)}</Text>
         <View style={{flex:1,minWidth:0}}>
@@ -82,7 +84,7 @@ export function ElderCalendar({appointments, onOpenAppointments, onBack}:{
           <Text style={s.muted} numberOfLines={1}>{item.location}</Text>
         </View>
       </View>
-    )}</ElderPages>
+    )}</ElderRecordList>
   </View>;
   return <View style={split?{flexDirection:"row",alignItems:"center",gap:14}:{gap:6}} testID="elder-calendar">
     {split ? <>

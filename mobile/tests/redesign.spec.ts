@@ -157,6 +157,7 @@ test('idoso salva perfil, medicamento e consulta mesmo quando o teclado reduz a 
  await (await advanceTo(page,page.getByRole('button',{name:'Salvar',exact:true}))).click();await expect(page.getByText('Consulta salva.',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Voltar',exact:true}).click();
  await (await advanceTo(page,page.getByRole('button',{name:'Contatos',exact:true}))).click();
+ await expect(page.getByText('Contato fictício',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Adicionar contato',exact:true}).click();
  await (await advanceTo(page,page.getByLabel('Nome do contato',{exact:true}))).fill('Contato adicionado');
  await (await advanceTo(page,page.getByLabel('Telefone com DDD',{exact:true}))).fill('11900000100');
@@ -191,8 +192,8 @@ test('controles do perfil Idoso cabem numa tela baixa sem rolagem', async ({page
  await page.getByRole('button',{name:'Vínculos',exact:true}).click();
  await page.getByRole('button',{name:'Gerar código por 10 minutos',exact:true}).click();
  await assertAboveDock('Revogar código');
- await page.getByRole('button',{name:'Próximo',exact:true}).click();
  await assertAboveDock('Remover vínculo');
+ await expect(page.getByRole('button',{name:'Próximo',exact:true})).toHaveCount(0);
  await page.getByRole('tab',{name:'SOS',exact:true}).click();
  await assertAboveDock('Meus pedidos de ajuda');
  const extent=await page.getByTestId('elder-content').evaluate(node=>node.scrollHeight-node.clientHeight);

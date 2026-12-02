@@ -4,7 +4,7 @@ import {AccessibilityPanel,ReadScreenButton,UtilityButton} from "./src/Accessibi
 import {CareIcon,FilterBar,Initials,Metric,ScreenHeading,Status,TimelineRow} from "./src/CarePanels";
 import {CareHistory,CareSchedule,WeekPicker,type Appointment,type Medicine} from "./src/CareRecords";
 import {todaySP} from "./src/validation";
-import { ElderLayout, ElderPages, ElderViewport } from "./src/ElderPages";
+import { ElderLayout, ElderPages, ElderRecordList, ElderViewport } from "./src/ElderPages";
 import {AppIcon,BrandMark,AuthBrandPanel,BrandHeader,DayHero,MenuTile,MenuRow} from "./src/Visual";
 import {CareDrawer,CareSidebar,CareTabs,MenuToggle} from "./src/CareNavigation";
 import {AccountProfile,PasswordRecovery,LegalLink} from "./src/AccountScreens";
@@ -540,7 +540,6 @@ function Home({
         </Pressable>
       </View>
     );
-    const perPage = room >= 720 && !landscape ? 2 : 1;
     const cards = [
       ...ordered.map(d => <View key={"dose-"+d.time_id}>
           <Card tone="blue">
@@ -581,13 +580,10 @@ function Home({
         {!!doses.length && room >= 540 && <View style={{height:6,borderRadius:6,backgroundColor:"#DDE8ED",overflow:"hidden"}}>
           <View style={{height:6,width:`${taken / doses.length * 100}%`,backgroundColor:colors.green}} />
         </View>}
-        <ElderPages key={`${firstUnconfirmed?.time_id ?? "taken"}:${perPage}`} label="Lembretes">
-          {Array.from({length:Math.ceil(cards.length / perPage)}, (_, index) =>
-            <View key={index} style={{gap:8}}>
-              {cards.slice(index * perPage, (index + 1) * perPage)}
-            </View>
-          )}
-        </ElderPages>
+        <ElderRecordList key={firstUnconfirmed?.time_id ?? "taken"} label="Lembretes"
+          estimatedRowHeight={142} reservedHeight={landscape ? 116 : 250}>
+          {cards}
+        </ElderRecordList>
         {state.data && !doses.length && !appointmentsToday && <Text style={s.text}>Nenhum lembrete para hoje.</Text>}
       </View>
     );
@@ -794,6 +790,8 @@ function Resources({
   }
   const room = useContext(ElderViewport);
   const tight = !caregiver && room > 0 && room < 420;
+  const compactCards = !caregiver && room > 0 && room < 580;
+  const compactHeading = tight || (compactCards && kind !== "contacts");
   const addRecord = canWrite && (<Button
               label={`Adicionar ${kind === "medications" ? "medicamento" : kind === "appointments" ? "consulta" : "contato"}`}
               onPress={() => {
@@ -806,8 +804,8 @@ function Resources({
         icon={kind==="medications"?"pills":kind==="appointments"?"calendar":"contacts"}
         description={kind==="medications"?"Prescrições, dosagens e horários.":kind==="appointments"?"Acompanhe os atendimentos registrados.":undefined}
         action={!state.denied?addRecord:null}/>}
-      {!editing && !caregiver && <View style={tight?s.row:{gap:8}}>
-        <Text accessibilityRole="header" style={tight?s.subtitle:s.title}>{label}</Text>
+      {!editing && !caregiver && <View style={compactHeading?s.row:{gap:8}}>
+        <Text accessibilityRole="header" style={compactHeading?s.subtitle:s.title}>{label}</Text>
         {!state.denied && addRecord}
       </View>}
       {state.denied ? (
@@ -880,9 +878,13 @@ function Resources({
             <Text style={s.text}>Nenhum registro cadastrado.</Text>
           )}
           {!!resources.length&&!visible.length&&<Text style={s.muted}>Nenhum registro encontrado.</Text>}
-          <ElderPages label="Registro">{visible.map((item: any) => (
+          <ElderRecordList label="Registros" estimatedRowHeight={kind==="contacts" ? 250 : compactCards ? 160 : 205}
+            reservedHeight={tight ? 116 : compactCards ? 160 : 180}>
+          {visible.map((item: any) => (
             <Card
               key={item.id}
+              testID="care-record"
+              compact={compactCards}
               tone={
                 kind === "appointments"
                   ? "yellow"
@@ -891,8 +893,8 @@ function Resources({
                     : undefined
               }
             >
-              <View style={tight?{flexDirection:"row",alignItems:"center",gap:12}:{gap:8}}>
-              <View style={tight?{flex:1,minWidth:0,gap:6}:{gap:8}}>
+              <View style={compactCards?{flexDirection:"row",alignItems:"center",gap:12}:{gap:8}}>
+              <View style={compactCards?{flex:1,minWidth:0,gap:6}:{gap:8}}>
               <View style={{flexDirection:"row",alignItems:"center",gap:9}}>
                 {caregiver&&<CareIcon icon={kind==="medications"?"pills":kind==="appointments"?"calendar":"contacts"}/>}
                 <Text style={[s.subtitle,{flexShrink:1}]}>{item.name || item.doctor}</Text>
@@ -972,7 +974,7 @@ function Resources({
                 !(kind === "medications" && !Number(item.active)) &&
                 !(kind === "appointments" && Number(item.cancelled)) && (
                   <>
-                    <View style={tight?{gap:6}:s.row}>
+                    <View style={compactCards?{gap:6}:s.row}>
                     <Button
                       label="Editar"
                       tone="light"
@@ -1018,7 +1020,7 @@ function Resources({
                 )}
               </View>
             </Card>
-          ))}</ElderPages>
+          ))}</ElderRecordList>
         </>
       )}
     </>
@@ -1338,7 +1340,8 @@ function Pains({ elder, user, onBack, onOpenProfile }: { elder: number; user: Us
                   ))}
               </Card>
             )}
-            <ElderPages label="Registro">{state.data?.items.map((p: any) => (
+            <ElderRecordList label="Registros de dor" estimatedRowHeight={192} reservedHeight={156}>
+            {state.data?.items.map((p: any) => (
               <Card key={p.id}>
                 <View style={{flexDirection:"row",flexWrap:"wrap",alignItems:"center",gap:8}}>
                   {user.role==="caregiver"&&<CareIcon icon="pain" tone={Number(p.intensity)>=7?"red":"blue"}/>}
@@ -1380,7 +1383,7 @@ function Pains({ elder, user, onBack, onOpenProfile }: { elder: number; user: Us
                     />
                   )}
               </Card>
-            ))}</ElderPages>
+            ))}</ElderRecordList>
           </>
         )}
       </>
@@ -1418,6 +1421,8 @@ function Links({
   onRemove: (id: number) => void;
 }) {
   const room = useContext(ElderViewport);
+  const {width,height} = useWindowDimensions();
+  const {size} = useAppearance();
   const state = useData("/links"),
     [code, setCode] = useState<any>(null),
     [message, setMessage] = useState(""),
@@ -1429,6 +1434,7 @@ function Links({
   const displayedPeople=caregiver?linkedPeople?.filter(person=>person.name.toLocaleLowerCase("pt-BR")
     .includes(personSearch.trim().toLocaleLowerCase("pt-BR"))):linkedPeople;
   const showLinkForm=caregiver && (adding || linkedPeople?.length===0);
+  const split = !caregiver && width >= 560 && height < 460 && size === "normal";
   async function generate() {
     if (busy) return;
     setBusy(true);
@@ -1453,27 +1459,7 @@ function Links({
       setBusy(false);
     }
   }
-  return (
-    <>
-      {caregiver?<ScreenHeading label="Vínculos" description="Pessoas vinculadas ao seu perfil de cuidador." icon="link"/>
-        :<Text accessibilityRole="header" style={room>0&&room<420?s.subtitle:s.title}>Pessoas vinculadas</Text>}
-      {user.role==="caregiver" && state.data && <Text style={s.muted}>
-        {state.data.items.length === 1 ? "1 pessoa vinculada" : state.data.items.length+" pessoas vinculadas"}
-      </Text>}
-      {!!message && (
-        <Text accessibilityRole="alert" style={s.text}>
-          {message}
-        </Text>
-      )}
-      <Loading state={state} refresh={user.role==="caregiver"} />
-      {caregiver&&!!linkedPeople?.length&&<TextInput accessibilityLabel="Buscar pessoa idosa por nome"
-        placeholder="Buscar pessoa idosa por nome" value={personSearch} onChangeText={setPersonSearch} style={s.input}/>}
-      {caregiver&&!!linkedPeople?.length&&!displayedPeople?.length&&<Text style={s.muted}>Nenhuma pessoa encontrada.</Text>}
-      {state.data?.items.length === 0 && (
-        <Text style={s.text}>Você ainda não possui vínculos.</Text>
-      )}
-      <ElderPages label="Vínculos">
-        {user.role==="elder" && <Card key="code">
+  const codeCard = <Card>
           {code ? <>
             <Text selectable style={s.title}>{code.code}</Text>
             <Text style={s.muted}>Uso único. Válido por 10 minutos.</Text>
@@ -1485,7 +1471,8 @@ function Links({
             <Text style={s.text}>Compartilhe o código somente com um cuidador de confiança.</Text>
             <Button label="Gerar código por 10 minutos" busy={busy} onPress={generate} />
           </>}
-        </Card>}
+        </Card>;
+  const people = <ElderRecordList label="Vínculos" estimatedRowHeight={132} reservedHeight={split ? 116 : 280}>
         {displayedPeople?.map(person => (
         <Card key={person.id} tone={caregiver && Number(person.id)===selectedElder?"blue":undefined}>
           <View style={{flexDirection:"row",alignItems:"center",gap:10}}>
@@ -1525,7 +1512,24 @@ function Links({
             }
           />
         </Card>
-      ))}</ElderPages>
+      ))}</ElderRecordList>;
+  return (
+    <>
+      {caregiver?<ScreenHeading label="Vínculos" description="Pessoas vinculadas ao seu perfil de cuidador." icon="link"/>
+        :<Text accessibilityRole="header" style={room>0&&room<420?s.subtitle:s.title}>Pessoas vinculadas</Text>}
+      {caregiver && state.data && <Text style={s.muted}>
+        {state.data.items.length === 1 ? "1 pessoa vinculada" : state.data.items.length+" pessoas vinculadas"}
+      </Text>}
+      {!!message && <Text accessibilityRole="alert" style={s.text}>{message}</Text>}
+      <Loading state={state} refresh={caregiver} />
+      {caregiver&&!!linkedPeople?.length&&<TextInput accessibilityLabel="Buscar pessoa idosa por nome"
+        placeholder="Buscar pessoa idosa por nome" value={personSearch} onChangeText={setPersonSearch} style={s.input}/>}
+      {caregiver&&!!linkedPeople?.length&&!displayedPeople?.length&&<Text style={s.muted}>Nenhuma pessoa encontrada.</Text>}
+      {state.data?.items.length === 0 && <Text style={s.text}>Você ainda não possui vínculos.</Text>}
+      {caregiver ? people : <View style={{flexDirection:split?"row":"column", alignItems:split?"flex-start":"stretch", gap:8}}>
+        <View style={split?{flex:1,minWidth:0}:undefined}>{codeCard}</View>
+        {!!displayedPeople?.length && <View style={split?{flex:1,minWidth:0}:undefined}>{people}</View>}
+      </View>}
       {caregiver && !showLinkForm && !!linkedPeople?.length &&
         <Button label="Adicionar vínculo" tone="light" onPress={()=>setAdding(true)}/>}
       {showLinkForm && <Card>
@@ -1676,7 +1680,7 @@ function Alerts({elder,caregiver,showFilters=false,onUpdated,onOpenAll}:{elder:n
       </View>
     )}
     {state.data&&!visible.length&&<Text style={s.muted}>{onOpenAll?"Nenhum alerta em aberto.":filter==="all"?"Nenhum alerta registrado.":"Nenhum alerta com esse status."}</Text>}
-    <ElderPages label="Pedido">{visible.map(a=><Card key={a.id} testID="care-alert"
+    <ElderRecordList label="Pedidos" estimatedRowHeight={148} reservedHeight={164}>{visible.map(a=><Card key={a.id} testID="care-alert"
       tone={a.status==="open"?(a.kind==="sos"?"danger":"yellow"):undefined}>
       <View style={{flexDirection:"row",alignItems:"center",gap:9}}>
         <CareIcon icon={a.kind==="sos"?"help":a.kind==="pain"?"pain":"clock"}
@@ -1693,7 +1697,7 @@ function Alerts({elder,caregiver,showFilters=false,onUpdated,onOpenAll}:{elder:n
         {a.status==='open'&&<Button label="Vou acompanhar" onPress={()=>update(a.id,'accepted')} />}
         <Button label="Concluir atendimento" tone={a.status==='open'?'light':'blue'} onPress={()=>confirmAction('Você verificou a situação e deseja concluir este alerta?',()=>update(a.id,'resolved'))} />
       </View>}
-    </Card>)}</ElderPages>
+    </Card>)}</ElderRecordList>
     {onOpenAll && <Pressable accessibilityRole="button" onPress={onOpenAll}
       style={{alignSelf:"flex-start",minHeight:44,justifyContent:"center"}}>
       <Text style={{fontSize:16,color:colors.blue,fontWeight:"700"}}>Ver todos os alertas</Text>

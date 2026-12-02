@@ -67,6 +67,45 @@ async function open(page: Page, name: string) {
   await page.getByRole("tab", { name: /^(Idoso|Cuidados)$/ }).click();
   await page.getByRole("button", { name, exact: true }).click();
 }
+test("lista da pessoa idosa agrupa registros enquanto cabem e mantém o restante acessível", async ({page}) => {
+  let medications = Array.from({length:2}, (_, i) => ({
+    id:i+1, name:`Remédio de teste ${i+1}`, dosage:"Dose fictícia", active:1,
+    start_date:"2026-10-23", end_date:"2027-10-23", times:[{id:i+1,time:"08:00"}],
+  }));
+  await setup(page, elder, async (route, path) => {
+    if (path !== "/elders/1/medications") return false;
+    await route.fulfill({json:{items:medications}});
+    return true;
+  });
+  await open(page, "Medicamentos");
+  const cards = page.getByTestId("care-record");
+  const next = page.getByRole("button",{name:"Próximo",exact:true});
+  const previous = page.getByRole("button",{name:"Anterior",exact:true});
+  await expect(cards).toHaveCount(2);
+  await expect(cards.last()).toBeInViewport({ratio:0.95});
+  await expect(next).toHaveCount(0);
+
+  medications = Array.from({length:6}, (_, i) => ({
+    ...medications[0], id:i+1, name:`Remédio de teste ${i+1}`,
+  }));
+  await open(page, "Medicamentos");
+  await expect(next).toBeEnabled();
+  const firstGroup = await cards.count();
+  expect(firstGroup).toBeGreaterThan(1);
+  await next.click();
+  await expect(cards.first()).toContainText(`Remédio de teste ${firstGroup+1}`);
+  await previous.click();
+  await expect(cards.first()).toContainText("Remédio de teste 1");
+
+  await page.setViewportSize({width:390,height:500});
+  await expect(cards).toHaveCount(1);
+  for (let index = 0; index < medications.length; index++) {
+    await expect(cards.first()).toContainText(medications[index].name);
+    if (index < medications.length - 1) await next.click();
+  }
+  await expect(next).toBeDisabled();
+});
+
 test("confirmar dose pelo lembrete atualiza o progresso do painel", async ({ page }) => {
   let taken = false;
   const due = {...dashboard.doses[0],time:"00:00"};
@@ -338,7 +377,7 @@ test("remoção de outro vínculo preserva seleção e remoção do atual a limp
 test("idoso remove cuidador e mantém dados próprios", async ({ page }) => {
   await setup(page);
   await open(page, "Vínculos");
-  await (await advanceTo(page,page.getByRole("button",{name:"Remover vínculo",exact:true}))).click();
+  await (await advanceTo(page,page.getByRole("button",{name:"Remover vínculo",exact:true}).first())).click();
   await page.getByRole("tab", { name: "Início", exact: true }).click();
   await expect(
     page.getByText("Remédio protegido", { exact: false }),

@@ -1,4 +1,4 @@
-import {Pressable, Text, View} from "./Appearance";
+import {Pressable, Text, View, useAppearance} from "./Appearance";
 import React, {createContext, useContext, useEffect, useState} from "react";
 
 
@@ -31,5 +31,43 @@ function PageButton({label, disabled, onPress}: {label: string; disabled: boolea
       backgroundColor: "#E8F1FD", opacity: disabled ? 0.42 : 1}}>
     <Text style={{fontSize: 16, fontWeight: "700", color: "#225BA5"}}>{label}</Text>
   </Pressable>;
+}
+
+export function ElderRecordList({children, label, estimatedRowHeight, reservedHeight}: {
+  children: React.ReactNode;
+  label: string;
+  estimatedRowHeight: number;
+  reservedHeight: number;
+}) {
+  const elder = useContext(ElderLayout);
+  const room = useContext(ElderViewport);
+  const {factor, targets} = useAppearance();
+  const [anchor, setAnchor] = useState(0);
+  if (!elder) return <>{children}</>;
+
+  const records = React.Children.toArray(children);
+  if (!records.length) return null;
+  const gap = 8;
+  const rowHeight = estimatedRowHeight * factor + (targets ? 16 : 0);
+  const availableHeight = (room || 640) - reservedHeight;
+  const recordsWithoutControls = Math.max(1, Math.floor((availableHeight + gap) / (rowHeight + gap)));
+  const paginated = records.length > recordsWithoutControls;
+  const perPage = paginated
+    ? Math.max(1, Math.floor((availableHeight - 52 + gap) / (rowHeight + gap)))
+    : records.length;
+  const lastStart = Math.floor((records.length - 1) / perPage) * perPage;
+  const start = Math.min(lastStart, Math.floor(anchor / perPage) * perPage);
+  const end = Math.min(start + perPage, records.length);
+
+  return <View style={{gap}}>
+    {records.slice(start, end)}
+    {paginated && <View style={{flexDirection:"row", flexWrap:"wrap", alignItems:"center", justifyContent:"space-between", gap:4}}>
+      <PageButton label="Anterior" disabled={start === 0} onPress={() => setAnchor(start - perPage)} />
+      <Text accessibilityLiveRegion="polite" style={{color:"#35475F", fontSize:15}}>
+        {label} {end === start + 1 ? end : `${start + 1}–${end}`} de {records.length}
+      </Text>
+      <PageButton label="Próximo" disabled={end === records.length} onPress={() => setAnchor(end)} />
+    </View>}
+  </View>;
 }
 

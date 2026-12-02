@@ -602,11 +602,13 @@ export function Card({
   tone,
   flat = false,
   testID,
+  compact: compactCard = false,
 }: {
   children: React.ReactNode;
   tone?: "blue" | "yellow" | "danger";
   flat?: boolean;
   testID?:string;
+  compact?: boolean;
 }) {
   const room = useContext(ElderViewport);
   const compact = useContext(ElderLayout) && room > 0 && room < 540;
@@ -619,7 +621,7 @@ export function Card({
     <View testID={testID}
       style={[
         flat ? {gap:8} : styles.card,
-        !flat && compact && {padding:12,gap:8},
+        !flat && (compact || compactCard) && {padding:12,gap:8},
         tone && {borderWidth:1,...palette[tone]},
       ]}
     >
