@@ -254,6 +254,10 @@ test("cadastro, vínculo e cuidados com API e banco reais", async ({
   const sosSaved=page.waitForResponse(r=>r.url().endsWith(`/elders/${elder}/sos`)&&r.request().method()==='POST');
   await page.getByRole('button',{name:'SOS: pedir ajuda a Contato SOS E2E'}).click();
   expect((await sosSaved).ok()).toBeTruthy();
+  const latestRequest=page.getByTestId('latest-help-request');
+  await expect(latestRequest.getByText('Aguardando cuidador',{exact:true})).toBeVisible();
+  await caregiver.getByRole('tab',{name:'Início',exact:true}).click();
+  await expect(caregiver.getByRole('button',{name:'Pedido de ajuda aguardando. Ver alertas',exact:true})).toBeVisible();
   await caregiver.getByRole('tab',{name:'Assistente',exact:true}).click();
   await caregiver.getByRole('textbox',{name:'Mensagem para o assistente'}).fill('Ver alertas');
   await caregiver.getByRole('button',{name:'Enviar',exact:true}).click();
@@ -262,6 +266,7 @@ test("cadastro, vínculo e cuidados com API e banco reais", async ({
   const sosCard=caregiver.getByTestId('care-alert').filter({hasText:'Pedido de ajuda'});
   await sosCard.getByRole('button',{name:'Vou acompanhar',exact:true}).click();
   await expect(sosCard.getByText(/Em acompanhamento/)).toBeVisible();
+  await expect(latestRequest.getByText('Acompanhado por Cuidador fictício E2E',{exact:true})).toBeVisible({timeout:12000});
   await page.getByRole('button',{name:'Meus pedidos de ajuda',exact:true}).click();
   await expect(page.getByText('Acompanhado por Cuidador fictício E2E',{exact:true})).toBeVisible({timeout:20000});
   await page.reload();

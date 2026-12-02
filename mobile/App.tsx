@@ -293,8 +293,8 @@ function Auth({onLogin,onScreenChange,wide}:{
       {stage !== "profile" && <BackButton onPress={()=>{setMessage("");setStage("profile");}} />}
       {stage === "profile" ? (
         <>
-          <View nativeID="cuidali-criar-conta" style={[{gap:16},landing&&s.card]}>
-          <Text accessibilityRole="header" style={s.title}>Como você vai usar o Cuidali?</Text>
+          <View nativeID="cuidali-criar-conta" style={{gap:12}}>
+          <Text accessibilityRole="header" style={landing?s.subtitle:s.title}>Como você vai usar o Cuidali?</Text>
           <View style={wide&&landing?[s.row,{alignItems:"stretch"}]:{gap:12}}>
           {(["elder", "caregiver"] as const).map((r) => (
             <Pressable
@@ -465,6 +465,7 @@ function Home({
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
   const [activitySettingsOpen,setActivitySettingsOpen]=useState(false);
+  const [liveAlerts,setLiveAlerts]=useState<CareAlert[]|null>(null);
   const notify=useContext(ActionFeedback);
   const [checkInBusy,setCheckInBusy]=useState(false);
   const [checkInUntil,setCheckInUntil]=useState(0);
@@ -480,7 +481,8 @@ function Home({
     const timeout=setTimeout(()=>setCheckInUntil(current=>current===checkInUntil?0:current),Math.max(0,checkInUntil-Date.now()));
     return ()=>clearTimeout(timeout);
   },[checkInUntil]);
-  const pendingAlerts = state.data?.alerts?.filter((alert:CareAlert)=>alert.status==="open").length ?? 0;
+  const openAlerts = ((liveAlerts ?? state.data?.alerts ?? []) as CareAlert[]).filter(alert=>alert.status==="open");
+  const hasOpenHelp = openAlerts.some(alert=>alert.kind==="sos");
   const appointmentsToday = state.data?.appointments.length ?? 0;
   const firstUnconfirmed = state.data?.doses.find((dose:{status:string})=>dose.status!=="taken");
   async function checkIn() {
@@ -523,8 +525,8 @@ function Home({
     const spacing = room >= 560 ? 12 : 8;
     const taken = doses.filter(d => d.status === "taken").length;
     const greeting = (
-      <View style={{flexDirection:"row",alignItems:"center",gap:10,backgroundColor:"#E8F4F0",
-        borderRadius:18,paddingHorizontal:12,paddingVertical:room < 540 ? 6 : 12}}>
+      <View style={{flexDirection:"row",alignItems:"center",gap:10,
+        borderBottomWidth:1,borderColor:"#DCE5DD",paddingBottom:10,paddingTop:4}}>
         <BrandMark size={room < 540 ? 36 : 44}/>
         <View style={{flex:1}}>
           <Text accessibilityRole="header" style={[s.title,room < 540 && {fontSize:25,lineHeight:30}]}>Olá, {user.name.split(" ")[0]}</Text>
@@ -535,17 +537,17 @@ function Home({
         <Pressable accessibilityRole="button" accessibilityLabel="Atualizar dados"
           disabled={state.loading} onPress={state.reload}
           style={({pressed})=>({minWidth:44,minHeight:44,alignItems:"center",justifyContent:"center",borderRadius:12,
-            backgroundColor:pressed?"#CFE7DE":"#F7FCFA"})}>
+            backgroundColor:pressed?"#E0EBE3":"#F0F4EE"})}>
           <Text style={{color:colors.blue,fontSize:25}}>↻</Text>
         </Pressable>
       </View>
     );
     const cards = [
       ...ordered.map(d => <View key={"dose-"+d.time_id}>
-          <Card tone="blue">
+          <Card compact>
             <View style={{flexDirection:"row", alignItems:"center", gap:12}}>
-              <View style={{alignItems:"center",justifyContent:"center",borderRadius:12,backgroundColor:"#E1ECF7",width:58,minHeight:49}}>
-                <Text style={{fontSize:17,fontWeight:"800",color:colors.blue}}>{d.time}</Text>
+              <View style={{alignItems:"center",justifyContent:"center",borderRadius:8,backgroundColor:"#EDF2EC",minWidth:58,minHeight:44,paddingHorizontal:5}}>
+                <Text style={{fontSize:17,fontWeight:"700",color:colors.green}}>{d.time}</Text>
               </View>
               <View style={{flex:1}}><Text style={s.subtitle}>{d.name}</Text>
                 <Text style={[s.muted,d.status==="taken"&&{color:colors.green}]}>{d.dosage} · {statusLabel[d.status]}</Text></View>
@@ -554,10 +556,14 @@ function Home({
               disabled={state.loading || !!state.error} onPress={() => dose(d.time_id, "taken")} />}
           </Card>
         </View>),
-      ...(state.data?.appointments ?? []).map((appointment: any) => <Card key={"consulta-"+appointment.id} tone="yellow">
-          <Image source={require("./assets/prototype/calendar.png")} style={{width:34,height:34}} resizeMode="contain" />
-          <Text style={s.subtitle}>{appointment.doctor}</Text>
-          <Text style={s.text}>{dateTime(appointment.scheduled_at)}</Text>
+      ...(state.data?.appointments ?? []).map((appointment: Appointment) => <Card key={"consulta-"+appointment.id} compact>
+          <View style={{flexDirection:"row",gap:10,alignItems:"center"}}>
+            <AppIcon name="calendar" size={24} color={colors.green}/>
+            <View style={{flex:1,minWidth:0}}>
+              <Text style={s.subtitle}>{appointment.doctor}</Text>
+              <Text style={s.muted}>{dateTime(appointment.scheduled_at)}</Text>
+            </View>
+          </View>
           <Button label="Ver consultas" tone="light" onPress={() => navigate("Consultas")} />
         </Card>),
     ];
@@ -581,7 +587,7 @@ function Home({
           <View style={{height:6,width:`${taken / doses.length * 100}%`,backgroundColor:colors.green}} />
         </View>}
         <ElderRecordList key={firstUnconfirmed?.time_id ?? "taken"} label="Lembretes"
-          estimatedRowHeight={142} reservedHeight={landscape ? 116 : 250}>
+          estimatedRowHeight={doses.length-taken>1?142:128} reservedHeight={landscape ? 116 : 228}>
           {cards}
         </ElderRecordList>
         {state.data && !doses.length && !appointmentsToday && <Text style={s.text}>Nenhum lembrete para hoje.</Text>}
@@ -591,10 +597,14 @@ function Home({
       <View style={{gap:8}}>
         {!!message && <Text accessibilityRole="alert" style={s.text}>{message}</Text>}
         <View style={{flexDirection:"row", flexWrap:"wrap", gap:8}}>
-          <Button label={checkInUntil?"✓ Aviso enviado":"Estou bem hoje"}
-            tone={checkInUntil?"light":"blue"} busy={checkInBusy}
-            disabled={!!checkInUntil||!state.data||state.denied} onPress={checkIn} />
-          <Button label="Registrar dor" tone="light" onPress={() => navigate("Dores")} />
+          <View style={{flexBasis:142,flexGrow:1}}>
+            <Button label={checkInUntil?"✓ Aviso enviado":"Estou bem hoje"}
+              tone="light" busy={checkInBusy}
+              disabled={!!checkInUntil||!state.data||state.denied} onPress={checkIn} />
+          </View>
+          <View style={{flexBasis:142,flexGrow:1}}>
+            <Button label="Registrar dor" tone="light" onPress={() => navigate("Dores")} />
+          </View>
         </View>
       </View>
     );
@@ -605,10 +615,10 @@ function Home({
       </View>
     );
     return (
-      <View style={{flexGrow:1,justifyContent:room >= 620?"center":"space-between",gap:room >= 620 ? 24 : spacing}}>
+      <View style={{gap:room >= 620 ? 18 : 8}}>
         {greeting}
-        {reminders}
         {actions}
+        {reminders}
       </View>
     );
   }
@@ -624,13 +634,22 @@ function Home({
       <Loading state={state} refresh={false}/>
       {!!message&&<Text accessibilityRole="alert" style={s.text}>{message}</Text>}
       {state.data&&<>
+        {hasOpenHelp&&<Pressable accessibilityRole="button" accessibilityLabel="Pedido de ajuda aguardando. Ver alertas"
+          onPress={()=>navigate("Alertas")}
+          style={({pressed})=>({minHeight:57,flexDirection:"row",alignItems:"center",gap:10,padding:10,
+            borderRadius:10,borderWidth:1,borderColor:"#E6BEC4",backgroundColor:pressed?"#F7DFE3":"#FFF0F1"})}>
+          <AppIcon name="help" size={24} color={colors.red}/>
+          <Text style={[s.label,{flex:1,color:colors.red}]}>Pedido de ajuda aguardando</Text>
+          <AppIcon name="chevron" size={20} color={colors.red}/>
+        </Pressable>}
         <Text accessibilityRole="header" style={s.subtitle}>Acompanhamento de hoje</Text>
-        <View style={[s.row,{alignItems:"stretch"}]}>
-          <Metric label="Doses previstas" icon="pills" value={state.data.doses.length}
+        <View style={[s.row,{alignItems:"stretch",gap:4,padding:6,backgroundColor:"#FFF",
+          borderWidth:1,borderColor:"#D9E4DE",borderRadius:12}]}>
+          <Metric compact label="Doses previstas" icon="pills" value={state.data.doses.length}
             actionLabel="Ver todos os medicamentos" onPress={()=>navigate("Medicamentos")}/>
-          <Metric label="Alertas aguardando" icon="bell" value={pendingAlerts} tone={pendingAlerts?"amber":"blue"}
+          <Metric compact label="Alertas aguardando" icon="bell" value={openAlerts.length} tone={openAlerts.length?"amber":"blue"}
             actionLabel="Ver alertas do cuidado" onPress={()=>navigate("Alertas")}/>
-          <Metric label="Consultas hoje" icon="calendar" value={appointmentsToday}
+          <Metric compact label="Consultas hoje" icon="calendar" value={appointmentsToday}
             actionLabel="Abrir agenda de cuidados" onPress={()=>navigate("Agenda")}/>
         </View>
         <View style={{flexDirection:wide?"row":"column",alignItems:"flex-start",gap:14}}>
@@ -648,7 +667,7 @@ function Home({
                   time:localInput(a.scheduled_at).slice(11,16),icon:"calendar",status:"Consulta",tone:"blue" as const})),
               ].sort((a,b)=>a.time.localeCompare(b.time)).map(({key,...item})=><TimelineRow key={key} {...item}/>)}
             </Card>
-            <Alerts elder={elder} caregiver onUpdated={state.reload} onOpenAll={()=>navigate("Alertas")} />
+            <Alerts elder={elder} caregiver onUpdated={state.reload} onItems={setLiveAlerts} onOpenAll={()=>navigate("Alertas")} />
           </View>
           <View style={{flex:wide?1:undefined,width:wide?undefined:"100%",minWidth:0,gap:12}}>
             <WeekPicker selected={state.data.date} onChange={day=>navigate("Agenda",day)}/>
@@ -1137,6 +1156,7 @@ function Pains({ elder, user, onBack, onOpenProfile }: { elder: number; user: Us
     [type, setType] = useState("Pontada"),
     [intensity, setIntensity] = useState<number|null>(null),
     [onset, setOnset] = useState("Hoje"),
+    [notes, setNotes] = useState(""),
     [busy, setBusy] = useState(false);
   const selectedRegions=locations.filter(location=>location.view===view).map(location=>location.region);
   const hasIntimateSelection=selectedRegions.some(region=>intimateRegions.includes(region));
@@ -1157,6 +1177,7 @@ function Pains({ elder, user, onBack, onOpenProfile }: { elder: number; user: Us
     setType("Pontada");
     setIntensity(null);
     setOnset("Hoje");
+    setNotes("");
     setIntimate(false);
     setStep(0);
     setStepJump(undefined);
@@ -1281,8 +1302,11 @@ function Pains({ elder, user, onBack, onOpenProfile }: { elder: number; user: Us
             ))}</View>
 </View>
 <View style={{gap:8}}>
+            <Text style={s.muted}>Seus cuidadores vinculados podem ler a observação.</Text>
             <Form
               fields={[{ key: "notes", label: "Observação", optional: true }]}
+              initial={{notes}}
+              onFieldChange={(_, value)=>setNotes(String(value))}
               submit="Salvar registro de dor"
               onBusyChange={setBusy}
               onCancel={() => setCreating(false)}
@@ -1555,6 +1579,7 @@ function SOS({elder,navigate}:{elder:number;navigate:(tab:string)=>void}) {
   const [sendError,setSendError]=useState(false);
   const [history,setHistory]=useState(false);
   const [sending,setSending]=useState(false);
+  const [requestRevision,setRequestRevision]=useState(0);
   const inFlight=useRef(false);
   const contact=state.data?.items.find((c:any)=>Number(c.is_primary)===1);
   const demo=isBrowserDemo();
@@ -1571,6 +1596,7 @@ function SOS({elder,navigate}:{elder:number;navigate:(tab:string)=>void}) {
       try {
         const result=await api(`/elders/${elder}/sos`,"POST");
         status=result.message;
+        setRequestRevision(value=>value+1);
       } catch (error) {
         status=(error as Error).message || "Não foi possível enviar o pedido.";
         setSendError(true);
@@ -1626,32 +1652,65 @@ function SOS({elder,navigate}:{elder:number;navigate:(tab:string)=>void}) {
     </View>}
     </View>
     <View style={{flex:landscape?1:undefined,minWidth:0,gap:8}}>
-      <Button label="Meus pedidos de ajuda" tone="light" onPress={()=>setHistory(true)}/>
       {!!message && <FeedbackNotice feedback={{message,error:sendError}} onDismiss={()=>setMessage("")}/>}
+      <SosTracking elder={elder} revision={requestRevision}/>
+      <Button label="Meus pedidos de ajuda" tone="light" onPress={()=>setHistory(true)}/>
     </View>
     </View>
   </>;
 }
 type AlertStatus = "open" | "accepted" | "resolved";
 type CareAlert = {id:number;kind:string;status:AlertStatus;created_at:string;accepted_name?:string};
+const alertStatusText:Record<AlertStatus,string>={
+  open:"Aguardando cuidador",accepted:"Em acompanhamento",resolved:"Concluído",
+};
+function useAlertRecords(elder:number,revision=0,interval=15000) {
+  const state=useData(`/elders/${elder}/alerts`,revision);
+  useEffect(()=>{
+    const timer=setInterval(state.reload,interval);
+    return ()=>clearInterval(timer);
+  },[state.reload,interval]);
+  return state;
+}
+
+function SosTracking({elder,revision}:{elder:number;revision:number}) {
+  const state=useAlertRecords(elder,revision,5000);
+  const latest=(state.data?.items as CareAlert[]|undefined)?.find(alert=>alert.kind==="sos");
+  if(!latest) return state.error ? <Text accessibilityRole="alert" style={s.muted}>Não foi possível atualizar seus pedidos.</Text> : null;
+
+  return <Card compact testID="latest-help-request">
+    <Text accessibilityRole="header" style={s.label}>Último pedido de ajuda</Text>
+    <View accessibilityLiveRegion="polite" style={{gap:5}}>
+      <Status label={alertStatusText[latest.status]} tone={latest.status==="open"?"amber":"green"}
+        icon={latest.status==="resolved"?"check":"clock"}/>
+      {!!latest.accepted_name&&<Text style={s.text}>Acompanhado por {latest.accepted_name}</Text>}
+    </View>
+    <Text style={s.muted}>{dateTime(latest.created_at)}</Text>
+    {!!state.error&&<Text accessibilityRole="alert" style={s.muted}>Não foi possível atualizar o andamento.</Text>}
+  </Card>;
+}
+
 const alertFilters = [
   {status:"all",label:"Todos"},
   {status:"open",label:"Aguardando"},
   {status:"accepted",label:"Em acompanhamento"},
   {status:"resolved",label:"Concluídos"},
 ] as const;
-function Alerts({elder,caregiver,showFilters=false,onUpdated,onOpenAll}:{elder:number;caregiver:boolean;showFilters?:boolean;onUpdated?:()=>void;onOpenAll?:()=>void}) {
-  const state=useData(`/elders/${elder}/alerts`);
+function Alerts({elder,caregiver,showFilters=false,onUpdated,onItems,onOpenAll}:{
+  elder:number;caregiver:boolean;showFilters?:boolean;onUpdated?:()=>void;
+  onItems?:(items:CareAlert[]|null)=>void;onOpenAll?:()=>void;
+}) {
+  const state=useAlertRecords(elder);
   const notify=useContext(ActionFeedback);
   const [filter,setFilter]=useState<AlertStatus|"all">("all");
   const [category,setCategory]=useState<"all"|"pain"|"sos"|"inactivity">("all");
+  useEffect(()=>onItems?.(state.data?.items??null),[state.data,onItems]);
   const items: CareAlert[] = state.data?.items ?? [];
   const byCategory=category==="all"?items:items.filter(item=>item.kind===category);
   const filtered = filter==="all" ? byCategory : byCategory.filter(item=>item.status===filter);
   const visible = onOpenAll ? filtered.filter(item=>item.status!=="resolved")
     .sort((a,b)=>Number(b.status==="open")-Number(a.status==="open") || Number(b.kind==="sos")-Number(a.kind==="sos"))
     .slice(0,3) : filtered;
-  useEffect(()=>{const t=setInterval(state.reload,15000);return ()=>clearInterval(t);},[state.reload]);
   const names:Record<string,string>={sos:"Pedido de ajuda",inactivity:"Ausência de atividade",pain:"Novo registro de dor"};
   async function update(id:number,status:string){try {const r=await api(`/elders/${elder}/alerts/${id}`,"PATCH",{status});notify(r.message);state.reload();onUpdated?.();}catch(e){notify((e as Error).message,true);}}
   return <>{showFilters?<ScreenHeading label="Notificações" icon="bell" description="Pedidos de ajuda, registros de dor e avisos de inatividade."/>
@@ -1689,7 +1748,7 @@ function Alerts({elder,caregiver,showFilters=false,onUpdated,onOpenAll}:{elder:n
       </View>
       <View style={s.row}>
         <Text style={s.muted}>{dateTime(a.created_at)}</Text>
-        <Status label={a.status==='open'?'Aguardando cuidador':a.status==='accepted'?'Em acompanhamento':'Concluído'}
+        <Status label={alertStatusText[a.status]}
           icon={a.status==='resolved'?"check":"clock"} tone={a.status==='open'?"amber":"green"}/>
       </View>
       {!!a.accepted_name&&<Text style={s.text}>Acompanhado por {a.accepted_name}</Text>}
@@ -2332,7 +2391,7 @@ export default function App() {
     <ElderViewport.Provider value={elderHeight}>
     <ActionFeedback.Provider value={notify}>
     <SafeAreaProvider>
-      <SafeAreaView style={themedStyle([s.page, elderLayout ? {backgroundColor:"#FAFCFC"} : {backgroundColor:"#EDF4FA"}],appearance,"view") as any}>
+      <SafeAreaView style={themedStyle([s.page,{backgroundColor:caregiver?"#F0F4F3":"#F8F8F3"}],appearance,"view") as any}>
         <StatusBar style={appearance.dark?"light":"dark"} />
         <View aria-hidden={(drawerOpen&&!desktop)||assistantOpen||accessibilityOpen}
           importantForAccessibility={(drawerOpen&&!desktop)||assistantOpen||accessibilityOpen?"no-hide-descendants":"auto"}

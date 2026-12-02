@@ -34,19 +34,26 @@ export function ScreenHeading({label,description,icon,action}:{
   </View>;
 }
 
-export function Metric({label,value,icon,tone="blue",onPress,actionLabel}:{
-  label:string;value:number;icon:string;tone?:Tone;onPress?:()=>void;actionLabel?:string;
+export function Metric({label,value,icon,tone="blue",onPress,actionLabel,compact=false}:{
+  label:string;value:number;icon:string;tone?:Tone;onPress?:()=>void;actionLabel?:string;compact?:boolean;
 }) {
-  const content=<>
+  const content=compact ? <>
+    <View style={{flexDirection:"row",alignItems:"center",gap:6}}>
+      <AppIcon name={icon} size={19} color={tone==="amber"?tones.amber.ink:colors.green}/>
+      <Text style={{fontSize:24,fontWeight:"700",color:careInk}}>{value}</Text>
+    </View>
+    <Text style={styles.metricLabel}>{label}</Text>
+  </> : <>
     <CareIcon icon={icon} tone={tone}/>
     <View style={{flexShrink:1,gap:1}}>
       <Text style={{fontSize:26,fontWeight:"800",color:careInk}}>{value}</Text>
       <Text style={styles.metricLabel}>{label}</Text>
     </View>
   </>;
-  const style=[styles.metric,tone==="amber"&&{backgroundColor:"#FFF8EB",borderColor:"#ECD7AC"}];
+  const style=compact ? styles.metricCompact : [styles.metric,tone==="amber"&&{backgroundColor:"#FFF8EB",borderColor:"#ECD7AC"}];
   return onPress?<Pressable accessibilityRole="button" accessibilityLabel={actionLabel??`${label}: ${value}`}
-    onPress={onPress} style={style}>{content}</Pressable>:<View style={style}>{content}</View>;
+    onPress={onPress} style={({pressed,hovered}:{pressed:boolean;hovered?:boolean})=>[style,
+      compact&&(pressed||hovered)&&{backgroundColor:"#EFF4EF"}]}>{content}</Pressable>:<View style={style}>{content}</View>;
 }
 
 export function Status({label,tone="blue",icon}:{label:string;tone?:Tone;icon?:string}) {
@@ -103,6 +110,7 @@ const styles=StyleSheet.create({
   heading:{flexDirection:"row",flexWrap:"wrap",alignItems:"center",justifyContent:"space-between",gap:10},
   metric:{flexGrow:1,flexBasis:142,minWidth:0,minHeight:74,flexDirection:"row",alignItems:"center",gap:9,padding:11,
     borderRadius:16,borderWidth:1,borderColor:"#D7E4F0",backgroundColor:"#FFF"},
+  metricCompact:{flexGrow:1,flexBasis:92,minWidth:0,minHeight:76,justifyContent:"flex-start",gap:5,padding:8,borderRadius:8},
   metricLabel:{fontSize:15,fontWeight:"700",color:"#35475F"},
   status:{alignSelf:"flex-start",flexDirection:"row",alignItems:"center",gap:4,paddingHorizontal:8,paddingVertical:4,borderRadius:12,borderWidth:1},
   timeline:{flexDirection:"row",alignItems:"center",gap:8,borderBottomWidth:1,borderColor:"#D9E6F0",paddingVertical:9},

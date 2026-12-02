@@ -86,35 +86,26 @@ export function DayHero({name,date,elderName,wide,onElder}:{
   onElder?:()=>void;
 }){
   return (
-    <View style={{
-      backgroundColor:'#123449', padding:wide?24:18, borderRadius:21, gap:16,
-      flexDirection:wide?'row':'column', alignItems:wide?'center':'stretch', overflow:'hidden',
-    }}>
-      <View pointerEvents="none" style={{
-        position:'absolute', right:-90, top:-150, width:420, height:420, borderRadius:210,
-        borderWidth:52, borderColor:'#FFFFFF0C',
-      }}/>
-      <View style={{flex:wide?1:undefined, minWidth:0,gap:8}}>
-        <View style={{flexDirection:'row',alignItems:'center',gap:9}}>
-          <AppIcon name="calendar" size={19} color="#A9D5FC"/>
-          <Text style={[s.muted,{color:'#D6E8FA',flexShrink:1}]}>
+    <View style={{borderLeftWidth:3,borderColor:colors.green,paddingLeft:12,paddingVertical:5,gap:10}}>
+      <View style={{gap:2}}>
+          <Text style={s.muted}>
             {date.charAt(0).toUpperCase()+date.slice(1)}
           </Text>
-        </View>
-        <Text accessibilityRole="header" style={[s.title,{fontSize:wide?42:34,lineHeight:wide?50:42,color:'#FFF'}]}>
-          Olá, {name}
-        </Text>
-        {elderName && <Pressable accessibilityRole="button" accessibilityLabel={`Pessoa acompanhada: ${elderName}. Ver meus idosos`}
-          onPress={onElder} style={{flexDirection:"row",gap:10,alignItems:"center",padding:8,
-            minHeight:55,backgroundColor:"#244A64",borderRadius:13,borderWidth:1,borderColor:"#537892"}}>
-          <AppIcon name="elder" color="#D6E8FA" size={25}/>
-          <View style={{flex:1,minWidth:0}}>
-            <Text style={[s.muted,{color:"#D6E8FA"}]}>Pessoa acompanhada</Text>
-            <Text style={{fontSize:20,fontWeight:"800",color:"#FFF"}}>{elderName}</Text>
-          </View>
-          <AppIcon name="chevron" color="#D6E8FA" size={21}/>
-        </Pressable>}
+          <Text accessibilityRole="header" style={[s.title,{fontSize:wide?40:32,lineHeight:wide?48:39}]}>
+            Olá, {name}
+          </Text>
       </View>
+      {elderName && <Pressable accessibilityRole="button" accessibilityLabel={`Pessoa acompanhada: ${elderName}. Ver vínculos`}
+          onPress={onElder} style={({pressed})=>({flexDirection:"row",gap:10,alignItems:"center",
+            alignSelf:wide?"flex-start":"stretch",paddingVertical:6,paddingHorizontal:10,
+            minHeight:52,backgroundColor:pressed?"#E1ECE5":"#E9F0EB",borderRadius:8})}>
+          <AppIcon name="elder" color={colors.green} size={23}/>
+          <View style={{flex:1,minWidth:0}}>
+            <Text style={s.muted}>Pessoa acompanhada</Text>
+            <Text style={s.label}>{elderName}</Text>
+          </View>
+          <AppIcon name="chevron" color={colors.green} size={18}/>
+        </Pressable>}
     </View>
   );
 }

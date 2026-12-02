@@ -448,6 +448,9 @@ test("mapa conserva o ponto marcado ao girar, com observação multilinha e larg
   await page.getByRole("button",{name:"Voltar · Voltar ao corpo",exact:true}).click();
   await expect(page.getByText("2 regiões marcadas",{exact:true})).toBeVisible();
   await expect(page.getByTestId("pain-body-map").getByRole("button",{name:"Abdômen",exact:true})).toHaveAttribute("aria-pressed","true");
+  await page.getByTestId("pain-body-map").getByRole("button",{name:"Peito",exact:true}).click();
+  await expect(page.getByText("3 regiões marcadas",{exact:true})).toBeVisible();
+  await expect(await advanceTo(page,notes)).toHaveValue("Começou hoje ao acordar");
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

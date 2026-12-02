@@ -2,6 +2,18 @@ import {advanceTo} from "./elder-steps";
 import {test,expect} from '@playwright/test';
 const base=process.env.E2E_API_URL||'http://127.0.0.1:8010';
 
+test('demonstração e ações principais do idoso aparecem sem rolar no celular',async({page})=>{
+ await page.setViewportSize({width:390,height:664});
+ await page.goto('/');
+ for(const name of ['Pessoa idosa','Cuidador']){
+  await expect(page.getByRole('button',{name,exact:true})).toBeInViewport({ratio:0.95});
+ }
+ await page.getByRole('button',{name:'Pessoa idosa',exact:true}).click();
+ for(const name of ['Estou bem hoje','Registrar dor','✓ Já tomei','Abrir calendário','Próximo']){
+  await expect(page.getByRole('button',{name,exact:true})).toBeInViewport({ratio:0.95});
+ }
+});
+
 test('preferências de acessibilidade persistem e a leitura usa a tela atual',async({page})=>{
  await page.setViewportSize({width:320,height:568});
  await page.addInitScript(()=>{

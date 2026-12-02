@@ -142,9 +142,13 @@ test("@uso-publico contato principal, SOS simulado e atendimento com troca de pe
   await expect(text(page, "Ligação simulada na demonstração.")).toBeVisible();
   await confirm(page, /SOS: pedir ajuda a Contato de ensaio/);
   await expect(text(page, "Pedido registrado na demonstração.")).toBeVisible();
+  const latestRequest = page.getByTestId("latest-help-request");
+  await expect(latestRequest.getByText("Aguardando cuidador",{exact:true})).toBeVisible();
   await elderCare(page, "Ver como cuidador");
   await expect(tab(page, "SOS")).toHaveCount(0);
-  await tab(page, "Alertas").click();
+  const priority = button(page, "Pedido de ajuda aguardando. Ver alertas");
+  await expect(priority).toBeInViewport();
+  await priority.click();
   const item = page.getByTestId("care-alert").filter({ hasText: "Pedido de ajuda" }).first();
   await item.getByRole("button", { name: "Vou acompanhar", exact: true }).click();
   await expect(item.getByText("Acompanhado por Ana Silva")).toBeVisible();
@@ -153,6 +157,8 @@ test("@uso-publico contato principal, SOS simulado e atendimento com troca de pe
   await expect(item.getByText("Concluído", { exact: true })).toBeVisible();
   await button(page, "Ver como pessoa idosa").click();
   await tab(page, "SOS").click();
+  await expect(latestRequest.getByText("Concluído",{exact:true})).toBeVisible();
+  await expect(latestRequest.getByText("Acompanhado por Ana Silva",{exact:true})).toBeVisible();
   await button(page, "Meus pedidos de ajuda").click();
   await advanceTo(page, text(page, "Concluído"));
 });
@@ -167,6 +173,8 @@ test("@uso-publico observação em dois pontos e exportação do histórico do c
   await map.getByRole("button", { name: "Lombar", exact: true }).click();
   await (await advanceTo(page, button(page, "4"))).click();
   await fillSteps(page, { Observação: "Relato de ensaio ao levantar." });
+  await button(page, "Voltar · Voltar ao corpo").click();
+  await expect(await advanceTo(page,field(page,"Observação"))).toHaveValue("Relato de ensaio ao levantar.");
   await button(page, "Salvar registro de dor").click();
   await expect(text(page, "Dores registradas na demonstração.")).toBeVisible();
   await elderCare(page, "Ver como cuidador");

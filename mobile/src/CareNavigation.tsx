@@ -195,17 +195,16 @@ export function CareTabs({caregiver,screen,onNavigate}:NavigationProps) {
       {primary(caregiver).map(item=>{
         const selected=isSelected(item,screen);
         const emergency=item.screen==="SOS";
-        const chat=item.screen==="Assistente";
-        const ink=chat?"#FFF":emergency?colors.red:selected?colors.blue:colors.dark;
+        const ink=emergency?colors.red:selected?colors.green:colors.dark;
         return (
           <Pressable key={item.screen} accessibilityRole="tab" accessibilityLabel={item.label}
             accessibilityState={{selected}} aria-selected={selected} onPress={()=>onNavigate(item.screen)}
             style={({pressed})=>[
               styles.dockItem,
-              {backgroundColor:chat?(pressed?"#164F3F":colors.green):emergency?(selected||pressed?"#FDE5E7":"#FFF5F5"):selected||pressed?colors.light:"transparent"},
+              {backgroundColor:emergency?(selected||pressed?"#FDE5E7":"transparent"):selected||pressed?"#E7F0E9":"transparent"},
             ]}>
             <AppIcon name={item.icon} size={23} color={ink}/>
-            <Text style={{fontSize:14,color:ink,fontWeight:selected||emergency||chat?"700":"500"}}>{item.label}</Text>
+            <Text style={{fontSize:14,color:ink,fontWeight:selected||emergency?"700":"500"}}>{item.label}</Text>
           </Pressable>
         );
       })}
@@ -242,7 +241,6 @@ const styles=StyleSheet.create({
   profileRole:{color:pale,fontSize:13},
   overlay:{flex:1,flexDirection:"row"},
   backdrop:{position:"absolute",top:0,right:0,bottom:0,left:0,backgroundColor:"#071B33A8"},
-  dock:{flexDirection:"row",gap:4,padding:5,backgroundColor:"#FFF",borderTopWidth:1,borderColor:"#CCDDEA",
-    borderTopLeftRadius:17,borderTopRightRadius:17},
-  dockItem:{flex:1,minWidth:0,minHeight:56,alignItems:"center",justifyContent:"center",gap:4,paddingHorizontal:2,borderRadius:14},
+  dock:{flexDirection:"row",gap:4,padding:5,backgroundColor:"#FFF",borderTopWidth:1,borderColor:"#D7E1DA"},
+  dockItem:{flex:1,minWidth:0,minHeight:56,alignItems:"center",justifyContent:"center",gap:4,paddingHorizontal:2,borderRadius:8},
 });

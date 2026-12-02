@@ -205,6 +205,7 @@ export function Form({
   onSave,
   onCancel,
   onBusyChange,
+  onFieldChange,
 }: {
   fields: Field[];
   initial?: Record<string, any>;
@@ -212,6 +213,7 @@ export function Form({
   onSave: (values: any) => Promise<void>;
   onCancel?: () => void;
   onBusyChange?: (busy: boolean) => void;
+  onFieldChange?: (key: string, value: unknown) => void;
 }) {
   const elder = useContext(ElderLayout);
   const appearance = useAppearance();
@@ -242,6 +244,7 @@ export function Form({
   function change(key: string, value: any) {
     setValues((v) => ({ ...v, [key]: value }));
     setErrors((e) => ({ ...e, [key]: "" }));
+    onFieldChange?.(key, value);
   }
   const pendingFocus = useRef<string | null>(null);
   function focusPending() {
