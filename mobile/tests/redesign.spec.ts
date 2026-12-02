@@ -45,6 +45,60 @@ test('preferências de acessibilidade persistem e a leitura usa a tela atual',as
   await expect(page.getByRole('switch',{name,exact:true})).toBeChecked();
 });
 
+test('pessoa idosa e cuidador mantêm preferências de acessibilidade separadas',async({page})=>{
+ const button=(name:string)=>page.getByRole('button',{name,exact:true});
+ const radio=(name:string)=>page.getByRole('radio',{name,exact:true});
+ const toggle=(name:string)=>page.getByRole('switch',{name,exact:true});
+ const elderOptions=['Alto contraste','Texto em negrito','Botões maiores'];
+ await page.goto('/');
+ await button('Pessoa idosa').click();
+ await button('Acessibilidade').click();
+ await radio('Muito grande').click();
+ for(const option of elderOptions) await toggle(option).click();
+ await button('Fechar acessibilidade').click();
+
+ await page.getByRole('tab',{name:'Idoso',exact:true}).click();
+ await button('Ver como cuidador').click();
+ await button('Acessibilidade').click();
+ await expect(radio('Normal')).toBeChecked();
+ await expect(radio('Claro')).toBeChecked();
+ for(const option of elderOptions) await expect(toggle(option)).not.toBeChecked();
+ await radio('Grande').click();
+ await radio('Escuro').click();
+ await button('Fechar acessibilidade').click();
+ await page.reload();
+ await expect(button('Ver como pessoa idosa')).toBeVisible();
+ await button('Acessibilidade').click();
+ await expect(radio('Grande')).toBeChecked();
+ await expect(radio('Escuro')).toBeChecked();
+ for(const option of elderOptions) await expect(toggle(option)).not.toBeChecked();
+
+ await button('Fechar acessibilidade').click();
+ await button('Ver como pessoa idosa').click();
+ await button('Acessibilidade').click();
+ await expect(radio('Muito grande')).toBeChecked();
+ await expect(radio('Claro')).toBeChecked();
+ for(const option of elderOptions) await expect(toggle(option)).toBeChecked();
+});
+
+test('preferências antigas ficam disponíveis para a pessoa idosa sem personalizar o cuidador',async({page})=>{
+ await page.addInitScript(()=>{
+  localStorage.setItem('cuidali.acessibilidade.v1',JSON.stringify({size:'large',contrast:true}));
+ });
+ const button=(name:string)=>page.getByRole('button',{name,exact:true});
+ await page.goto('/');
+ await button('Pessoa idosa').click();
+ await button('Acessibilidade').click();
+ await expect(page.getByRole('radio',{name:'Grande',exact:true})).toBeChecked();
+ await expect(page.getByRole('switch',{name:'Alto contraste',exact:true})).toBeChecked();
+ await button('Fechar acessibilidade').click();
+ await page.getByRole('tab',{name:'Idoso',exact:true}).click();
+ await button('Ver como cuidador').click();
+ await button('Acessibilidade').click();
+ await expect(page.getByRole('radio',{name:'Normal',exact:true})).toBeChecked();
+ await expect(page.getByRole('switch',{name:'Alto contraste',exact:true})).not.toBeChecked();
+});
+
 test('os dois botões abrem os perfis fictícios sem gravar no banco',async({page})=>{
  const writes:string[]=[];
  page.on('request',request=>{if(request.method()!=='GET') writes.push(request.url());});

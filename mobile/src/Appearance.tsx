@@ -1,4 +1,4 @@
-import React,{createContext, forwardRef, useContext, useEffect, useState} from "react";
+import React,{createContext, forwardRef, useCallback, useContext, useEffect, useRef, useState} from "react";
 import * as SecureStore from "expo-secure-store";
 import {
   Platform, StyleSheet, Text as NativeText, TextInput as NativeTextInput, View as NativeView,
@@ -14,17 +14,28 @@ export type Preferences={
   targets:boolean;
 };
 export const defaults:Preferences={size:"normal",theme:"light",contrast:false,bold:false,targets:false};
-const storageKey="cuidali.acessibilidade.v1";
+const legacyKey="cuidali.acessibilidade.v1";
+const preferenceKeys={
+  entry:"cuidali.acessibilidade.v2.entry",
+  elder:"cuidali.acessibilidade.v2.elder",
+  caregiver:"cuidali.acessibilidade.v2.caregiver",
+} as const;
+type PreferenceScope=keyof typeof preferenceKeys;
+type ScopedPreferences=Partial<Record<PreferenceScope,Preferences>>;
+const scopes=Object.keys(preferenceKeys) as PreferenceScope[];
 const scale={normal:1,large:1.18,largest:1.36};
 type Appearance=Preferences & {dark:boolean;factor:number};
 const AppearanceContext=createContext<Appearance>({...defaults,dark:false,factor:1});
 export const useAppearance=()=>useContext(AppearanceContext);
 
-function readPreferences():Preferences {
-  if(Platform.OS!=="web") return defaults;
-  try {
-    return parsePreferences(window.localStorage.getItem(storageKey));
-  } catch { return defaults; }
+function readPreferences(read:(key:string)=>string|null):ScopedPreferences {
+  const legacy=read(legacyKey);
+  // Keep the older shared setting available to the elder and on the sign-in screen.
+  return {
+    entry:parsePreferences(read(preferenceKeys.entry)??legacy),
+    elder:parsePreferences(read(preferenceKeys.elder)??legacy),
+    caregiver:parsePreferences(read(preferenceKeys.caregiver)),
+  };
 }
 function parsePreferences(raw:string|null):Preferences {
   try {
@@ -38,26 +49,54 @@ function parsePreferences(raw:string|null):Preferences {
   } catch { return defaults; }
 }
 
-export function usePreferences() {
-  const [preferences,setPreferences]=useState(readPreferences);
+export function usePreferences(scope:PreferenceScope) {
+  const [settings,setSettings]=useState<ScopedPreferences>(()=>{
+    if(Platform.OS!=="web") return {};
+    try { return readPreferences(key=>window.localStorage.getItem(key)); }
+    catch { return {}; }
+  });
   const [loaded,setLoaded]=useState(Platform.OS==="web");
+  const saved=useRef(settings);
+  const preferences=settings[scope]??defaults;
+  const setPreferences=useCallback<React.Dispatch<React.SetStateAction<Preferences>>>(update=>{
+    setSettings(current=>({
+      ...current,
+      [scope]:typeof update==="function"?update(current[scope]??defaults):update,
+    }));
+  },[scope]);
   const system=useColorScheme();
   const dark=preferences.theme==="dark"||(preferences.theme==="auto"&&system==="dark");
   useEffect(()=>{
     if(Platform.OS==="web") return;
     let active=true;
-    SecureStore.getItemAsync(storageKey).then(raw=>{if(active)setPreferences(parsePreferences(raw));})
-      .catch(()=>{}).finally(()=>{if(active)setLoaded(true);});
+    const keys=[legacyKey,...Object.values(preferenceKeys)];
+    Promise.all(keys.map(key=>SecureStore.getItemAsync(key).catch(()=>null))).then(values=>{
+      if(!active) return;
+      const stored=readPreferences(key=>values[keys.indexOf(key)]??null);
+      saved.current=stored;
+      setSettings(current=>({...stored,...current}));
+      setLoaded(true);
+    });
     return ()=>{active=false;};
   },[]);
   useEffect(()=>{
-    if(Platform.OS==="web"){
-      document.documentElement.style.colorScheme=dark?"dark":"light";
-      try { window.localStorage.setItem(storageKey,JSON.stringify(preferences)); } catch { /* Applies for this session. */ }
-    } else if(loaded) {
-      SecureStore.setItemAsync(storageKey,JSON.stringify(preferences)).catch(()=>{});
+    if(Platform.OS==="web") document.documentElement.style.colorScheme=dark?"dark":"light";
+  },[dark]);
+  useEffect(()=>{
+    if(!loaded) return;
+    const previous=saved.current;
+    saved.current=settings;
+    for(const changedScope of scopes){
+      const value=settings[changedScope];
+      if(!value||value===previous[changedScope]) continue;
+      const key=preferenceKeys[changedScope];
+      if(Platform.OS==="web"){
+        try { window.localStorage.setItem(key,JSON.stringify(value)); } catch { /* Applies for this session. */ }
+      } else {
+        SecureStore.setItemAsync(key,JSON.stringify(value)).catch(()=>{});
+      }
     }
-  },[preferences,dark,loaded]);
+  },[settings,loaded]);
   return {appearance:{...preferences,dark,factor:scale[preferences.size]},setPreferences};
 }
 export const AppearanceProvider=AppearanceContext.Provider;

@@ -2026,15 +2026,13 @@ function ServerSetup({ onDone, onCancel }: { onDone: () => void; onCancel?: () =
   </Card>;
 }
 export default function App() {
-  const {appearance,setPreferences}=usePreferences();
-  return <AppearanceProvider value={appearance}><Cuidali onPreferencesChange={setPreferences}/></AppearanceProvider>;
-}
-
-function Cuidali({onPreferencesChange}:{onPreferencesChange:React.ComponentProps<typeof AccessibilityPanel>["onChange"]}) {
   const {width,height} = useWindowDimensions();
-  const appearance=useAppearance();
+  const [user,setUser]=useState<User|null>(null);
+  const preferenceScope=user?.role??"entry";
+  const {appearance,setPreferences}=usePreferences(preferenceScope);
   const [accessibilityOpen,setAccessibilityOpen]=useState(false);
   const closeAccessibility=useCallback(()=>setAccessibilityOpen(false),[]);
+  useEffect(closeAccessibility,[closeAccessibility,preferenceScope]);
   const desktop = Platform.OS === "web" && width >= 980;
   const [elderHeight, setElderHeight] = useState(0);
   const shortWide = height < 460 && width >= 560;
@@ -2057,8 +2055,7 @@ function Cuidali({onPreferencesChange}:{onPreferencesChange:React.ComponentProps
   });
   const [doseRevision, setDoseRevision] = useState(0);
   const [agendaDay,setAgendaDay]=useState(todaySP);
-  const [user, setUser] = useState<User | null>(null),
-    [starting, setStarting] = useState(true),
+  const [starting, setStarting] = useState(true),
     [tab, setTabState] = useState("Início"),
     [elder, setElder] = useState(0),
     [sessionMessage, setSessionMessage] = useState(""),
@@ -2330,6 +2327,7 @@ function Cuidali({onPreferencesChange}:{onPreferencesChange:React.ComponentProps
     <UtilityButton icon="accessibility" label="Acessibilidade" onPress={()=>setAccessibilityOpen(true)} showLabel={showToolLabels}/>
   </View>;
   return (
+    <AppearanceProvider value={appearance}>
     <ElderLayout.Provider value={elderLayout}>
     <ElderViewport.Provider value={elderHeight}>
     <ActionFeedback.Provider value={notify}>
@@ -2462,11 +2460,12 @@ function Cuidali({onPreferencesChange}:{onPreferencesChange:React.ComponentProps
         </Modal>}
         {user && !demo && <Reminders key={user.id} user={user} canShow={tab==="Início"&&!assistantOpen&&!accessibilityOpen}
           navigate={setTab} onRecorded={()=>setDoseRevision(value=>value+1)} />}
-        <AccessibilityPanel visible={accessibilityOpen} onClose={closeAccessibility} onChange={onPreferencesChange}/>
+        <AccessibilityPanel visible={accessibilityOpen} onClose={closeAccessibility} onChange={setPreferences}/>
       </SafeAreaView>
     </SafeAreaProvider>
     </ActionFeedback.Provider>
     </ElderViewport.Provider>
     </ElderLayout.Provider>
+    </AppearanceProvider>
   );
 }
