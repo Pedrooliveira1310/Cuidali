@@ -1,5 +1,34 @@
 # Cuidali — atualização de interface e conta
 
+## Rodada local de 2 de dezembro de 2026
+
+Base sincronizada com o commit `508d785` de 27/11/2026. A [prévia local](http://127.0.0.1:8010/) usa um banco MariaDB isolado. Os cenários de escrita automatizados usaram bancos de teste separados.
+
+### Correções desta rodada
+
+| Relato | O que foi encontrado e validado |
+| --- | --- |
+| Lembrete de remédio reaparece por cima do chat | Reproduzido simulando a redução da altura da tela. O lembrete é exibido na tela inicial, aguarda o fechamento do Assistente e não repete uma dose já apresentada no mesmo dia durante a sessão. A próxima dose continua disponível para lembrete. |
+| Observação de dor volta para o mapa | Reproduzido ao mudar a altura com a observação em edição. O fluxo mantém o campo, o texto e os pontos selecionados. O registro feito pela pessoa idosa com observação também aparece para o cuidador vinculado. |
+| Problemas ao adicionar remédio e outros registros | O formulário mantém os dados quando a altura muda. Medicamento, consulta, contato, dor e edição do perfil foram gravados com a API e o banco locais. Medicamento e dor também persistiram após recarregar a aba de demonstração, sem requisições de escrita. |
+| “Meus idosos” no cuidador | Atalho e título agora usam “Vínculos”. O menu móvel, a barra recolhível no computador e a abertura de Alertas passaram na checagem. |
+
+### Testes executados
+
+- Playwright no Edge/Chromium com 26 cenários aprovados. No WebKit com perfil de iPhone 13, 25 passaram na suíte e o cenário restante foi aprovado em nova execução após ajustar o teste para a entrada de texto suportada pelo navegador. A colagem do sistema foi exercitada no Edge.
+- PHP com 240 verificações aprovadas em integração (129), release (45), contas (48) e notificações push (18). Também foram executados o lint de 15 arquivos PHP, as cinco migrações, uma segunda execução sem reaplicar migrações e uma passagem do monitor.
+- TypeScript e 8 testes unitários aprovados. A exportação web gerou o pacote servido na prévia. O service worker ficou ativo, os três ícones do manifesto carregaram e os dois perfis de demonstração abriram.
+- Cobertura de sessão e login, recuperação de senha, modo sem conexão, cadastro e vínculo, doses, calendário e consultas, contatos, dores, Assistente, SOS, alertas, menu e preferências de acessibilidade.
+
+### Pendências de validação e publicação
+
+- Confirmar no iPhone físico com o teclado do iOS aberto, incluindo digitação e colagem, leitura em voz alta, navegação e instalação pela tela inicial.
+- Validar o aplicativo Android instalado e a entrega de push em dispositivo. A compilação assinada depende do SDK e da chave de assinatura da equipe.
+- Homologar entrega real de e-mail e push e respostas do provedor externo de IA no ambiente configurado. Os testes locais cobriram a recuperação, as regras e a fila de avisos e o Assistente com as regras locais.
+- Publicar o pacote validado no ambiente compartilhado quando for a hora de disponibilizar as correções no mesmo endereço para casa e SENAI. Esta rodada foi executada localmente.
+
+## Histórico
+
 13 de novembro de 2026.
 
 ## Alterações

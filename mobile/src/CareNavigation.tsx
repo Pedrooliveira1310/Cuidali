@@ -142,12 +142,12 @@ export function CareSidebar({name,caregiver,screen,onNavigate,collapsed=false,dr
           {primary(caregiver).map(item=><SidebarItem key={item.screen} item={item}
             selected={isSelected(item,screen)} collapsed={collapsed} onPress={()=>onNavigate(item.screen)}/>)}
         </View>
-        {caregiver&&!collapsed&&<SidebarItem item={{screen:"Vínculos",label:"Meus idosos",icon:"elder"}}
+        {caregiver&&!collapsed&&<SidebarItem item={account[0]}
           selected={screen==="Vínculos"} collapsed={false} shortcut onPress={()=>onNavigate("Vínculos")}/>}
         {!collapsed && <>
           <ShortcutGroup title="Rotina de cuidados" items={routine} screen={screen} onNavigate={onNavigate}
             expanded={routineOpen} onToggle={()=>setRoutineOpen(value=>!value)}/>
-          <ShortcutGroup title="Minha conta" items={account} screen={screen} onNavigate={onNavigate}
+          <ShortcutGroup title="Minha conta" items={caregiver?account.slice(1):account} screen={screen} onNavigate={onNavigate}
             expanded={accountOpen} onToggle={()=>setAccountOpen(value=>!value)}/>
         </>}
       </ScrollView>

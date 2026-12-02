@@ -89,9 +89,45 @@ test("confirmar dose pelo lembrete atualiza o progresso do painel", async ({ pag
   await expect(progress).toHaveAttribute("aria-valuenow","1");
   await expect(page.getByText("Lembrete de medicamento",{exact:true})).toHaveCount(0);
 });
-test("inputs web, telefone digitado/colado, autocomplete e senha visível", async ({
+test("lembrete do idoso respeita o chat e o fechamento após a mudança de altura", async ({ page }) => {
+  const first = {...dashboard.doses[0], time:"00:00"};
+  const second = {...first,time_id:2,name:"Outro medicamento"};
+  let doses = [first];
+  await page.clock.install();
+  await setup(page, elder, async (route, path) => {
+    if (path !== "/notifications") return false;
+    await route.fulfill({json:{date:dashboard.date,doses}});
+    return true;
+  });
+  const reminder = page.getByText("Lembrete de medicamento",{exact:true});
+  const closeReminder = page.getByRole("button",{name:"Fechar lembrete",exact:true});
+  await expect(reminder).toBeVisible();
+  await closeReminder.click();
+  await page.getByRole("tab",{name:"Assistente",exact:true}).click();
+  const draft = page.getByLabel("Mensagem para o assistente",{exact:true});
+  await draft.fill("Quais são");
+  doses = [first,second];
+  await page.setViewportSize({width:390,height:370});
+  await page.clock.fastForward(21_000);
+  await expect(reminder).toHaveCount(0);
+  await expect(draft).toBeFocused();
+  await draft.pressSequentially(" meus cuidados?");
+  await expect(draft).toHaveValue("Quais são meus cuidados?");
+
+  await page.getByRole("button",{name:"Fechar assistente",exact:true}).click();
+  await page.setViewportSize({width:390,height:844});
+  await page.clock.fastForward(21_000);
+  await expect(reminder).toBeVisible();
+  await expect(page.getByText("00:00 · Outro medicamento · 50 mg",{exact:true})).toBeVisible();
+  await closeReminder.click();
+  await page.setViewportSize({width:390,height:370});
+  await page.clock.fastForward(21_000);
+  await expect(reminder).toHaveCount(0);
+});
+test("inputs web, formatação do telefone, autocomplete e senha visível", async ({
   page,
   context,
+  browserName,
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Continuar", exact: true }).click();
@@ -99,12 +135,15 @@ test("inputs web, telefone digitado/colado, autocomplete e senha visível", asyn
   await expect(phone).toHaveAttribute("type", "tel");
   await phone.pressSequentially("abc+55 (11) 99999-0000@");
   await expect(phone).toHaveValue("+55 (11) 99999-0000");
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.evaluate(() =>
-    navigator.clipboard.writeText("xyz+55 (21) 98888-0000!@"),
-  );
   await phone.selectText();
-  await phone.press("Control+V");
+  const formattedPhone = "xyz+55 (21) 98888-0000!@";
+  if (browserName === "chromium") {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.evaluate(value => navigator.clipboard.writeText(value),formattedPhone);
+    await phone.press("Control+V");
+  } else {
+    await page.keyboard.insertText(formattedPhone);
+  }
   await expect(phone).toHaveValue("+55 (21) 98888-0000");
   await expect(phone).toHaveAttribute("autocomplete", "tel");
   await expect(
@@ -359,10 +398,14 @@ test("mapa conserva o ponto marcado ao girar, com observação multilinha e larg
   await page.getByRole("button",{name:"Vulva",exact:true}).click();
   await page.getByRole("button",{name:"Limpar seleção íntima",exact:true}).click();
   await expect(page.getByText("2 regiões marcadas",{exact:true})).toBeVisible();
-  await expect(await advanceTo(page,page.getByLabel("Observação", { exact: true }))).toHaveJSProperty(
-    "tagName",
-    "TEXTAREA",
-  );
+  const notes = await advanceTo(page,page.getByLabel("Observação", { exact: true }));
+  await expect(notes).toHaveJSProperty("tagName","TEXTAREA");
+  await notes.fill("Começou hoje");
+  await page.setViewportSize({width:320,height:390});
+  await expect(notes).toBeFocused();
+  await notes.pressSequentially(" ao acordar");
+  await page.setViewportSize({width:320,height:740});
+  await expect(notes).toHaveValue("Começou hoje ao acordar");
   await page.getByRole("button",{name:"Voltar · Voltar ao corpo",exact:true}).click();
   await expect(page.getByText("2 regiões marcadas",{exact:true})).toBeVisible();
   await expect(page.getByTestId("pain-body-map").getByRole("button",{name:"Abdômen",exact:true})).toHaveAttribute("aria-pressed","true");

@@ -81,15 +81,15 @@ function PreferenceChoice({label,symbol,selected,onPress}:{
   </Pressable>;
 }
 
-export function UtilityButton({icon,label,onPress,showLabel=false}:{
-  icon:string;label:string;onPress:()=>void;showLabel?:boolean;
+export function UtilityButton({icon,label,onPress,showLabel=false,caption}:{
+  icon:string;label:string;onPress:()=>void;showLabel?:boolean;caption?:string;
 }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
     style={({pressed})=>({minWidth:44,minHeight:44,flexShrink:0,flexDirection:"row",gap:6,paddingHorizontal:9,
       alignItems:"center",justifyContent:"center",borderRadius:12,borderWidth:1,borderColor:"#C9DDEA",
       backgroundColor:pressed?"#D8E9FB":"#F0F6FC"})}>
     <AppIcon name={icon} size={22}/>
-    {showLabel&&<Text style={{fontSize:15,fontWeight:"700",color:colors.blue}}>{label}</Text>}
+    {showLabel&&<Text style={{fontSize:15,fontWeight:"700",color:colors.blue}}>{caption ?? label}</Text>}
   </Pressable>;
 }
 
@@ -110,8 +110,8 @@ function spokenContent(id:string) {
   return fragments.join(". ");
 }
 
-export function ReadScreenButton({screenId,onUnavailable,showLabel=false}:{
-  screenId:string;onUnavailable:(message:string)=>void;showLabel?:boolean;
+export function ReadScreenButton({screenId,onUnavailable,showLabel=false,shortLabel=false}:{
+  screenId:string;onUnavailable:(message:string)=>void;showLabel?:boolean;shortLabel?:boolean;
 }) {
   const [reading,setReading]=useState(false);
   const generation=useRef(0);
@@ -161,5 +161,5 @@ export function ReadScreenButton({screenId,onUnavailable,showLabel=false}:{
     say(0);
   }
   return <UtilityButton icon={reading?"stop":"speaker"} label={reading?"Parar leitura":"Ler tela em voz alta"}
-    onPress={toggle} showLabel={showLabel}/>;
+    onPress={toggle} showLabel={showLabel} caption={shortLabel?(reading?"Parar":"Ouvir"):undefined}/>;
 }

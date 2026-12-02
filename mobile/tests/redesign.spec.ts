@@ -7,10 +7,18 @@ test('preferências de acessibilidade persistem e a leitura usa a tela atual',as
  await page.addInitScript(()=>{
   const spoken:string[]=[];
   Object.defineProperty(window,'cuidaliSpokenForTest',{value:spoken});
-  Object.defineProperty(window.speechSynthesis,'speak',{value:(value:SpeechSynthesisUtterance)=>spoken.push(value.text)});
+  Object.defineProperty(window,'SpeechSynthesisUtterance',{value:class {
+   constructor(public text:string) {}
+  }});
+  Object.defineProperty(window,'speechSynthesis',{value:{
+   cancel:()=>{},
+   speak:(value:SpeechSynthesisUtterance)=>spoken.push(value.text),
+  }});
  });
  await page.goto('/');
  await page.getByRole('button',{name:'Pessoa idosa',exact:true}).click();
+ await expect(page.getByText('Ouvir',{exact:true})).toBeVisible();
+ await expect(page.getByText('Acessibilidade',{exact:true})).toBeVisible();
  const hello=page.getByRole('heading',{name:'Olá, Maria',exact:true});
  const regular=await hello.evaluate(node=>parseFloat(getComputedStyle(node).fontSize));
  await page.getByRole('button',{name:'Acessibilidade',exact:true}).click();
@@ -50,7 +58,12 @@ test('os dois botões abrem os perfis fictícios sem gravar no banco',async({pag
  await page.reload();
  await expect(page.getByText('2 de 2 doses confirmadas',{exact:true})).toBeVisible();
  await page.getByRole('tab',{name:'Idoso',exact:true}).click();
- await page.getByRole('button',{name:'Próximo',exact:true}).click();
+ for (const name of ['Medicamentos','Consultas','Dores','Contatos','Vínculos','Meus dados']) {
+  const shortcut=page.getByRole('button',{name,exact:true});
+  await expect(shortcut).toBeVisible();
+  expect((await shortcut.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+ }
+ await expect(page.getByRole('button',{name:'Ver como cuidador',exact:true})).toBeVisible();
  page.once('dialog',dialog=>dialog.accept());
  await page.getByRole('button',{name:'Sair da demonstração',exact:true}).click();
  await page.getByRole('button',{name:'Cuidador',exact:true}).click();
@@ -69,6 +82,8 @@ test('menu de cuidados no celular e barra recolhível no computador',async({page
  const closeMenu=page.getByRole('button',{name:'Fechar menu',exact:true});
  await openMenu.click();
  await expect(closeMenu).toBeVisible();
+ await expect(page.getByRole('button',{name:'Ir para Vínculos',exact:true})).toHaveCount(1);
+ await expect(page.getByText('Meus idosos',{exact:true})).toHaveCount(0);
  await expect(page.locator('[aria-controls="cuidali-mobile-menu"]')).toHaveAttribute('aria-expanded','true');
  const routine=page.getByRole('button',{name:'Rotina de cuidados',exact:true});
  await routine.click();
@@ -117,7 +132,7 @@ test('entrada, recuperação e textos de privacidade são acessíveis',async({pa
  await expect(page.getByRole('button',{name:'Esqueci minha senha',exact:true})).toBeVisible();
  await page.screenshot({path:'test-results/redesign-entrada.png',fullPage:true});
 });
-test('idoso edita seus dados e cadastra medicamento e consulta',async({page,request})=>{
+test('idoso salva perfil, medicamento e consulta mesmo quando o teclado reduz a tela',async({page,request})=>{
  const suffix=String(Date.now()).slice(-8),phone='116'+suffix,email='redesign'+suffix+'@example.com',password='TesteCuidali123';
  const r=await request.post(base+'/auth/register',{data:{role:'elder',name:'Pessoa de teste visual',phone,email,password,birth_date:'1960-01-01',emergency_contact:{name:'Contato fictício',phone:'11900000000',relationship:'Teste'}}});expect(r.status()).toBe(201);
  await page.goto('/');await page.getByRole('button',{name:'Já tenho conta · Entrar',exact:true}).click();
@@ -126,13 +141,32 @@ test('idoso edita seus dados e cadastra medicamento e consulta',async({page,requ
  await (await advanceTo(page,page.getByLabel('Nome completo',{exact:true}))).fill('Nome corrigido');await (await advanceTo(page,page.getByRole('button',{name:'Salvar meus dados',exact:true}))).click();await expect(page.getByText('Seus dados foram atualizados.',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Voltar',exact:true}).click();await page.getByRole('button',{name:'Medicamentos',exact:true}).click();
  await page.getByRole('button',{name:'Adicionar medicamento',exact:true}).click();
- await (await advanceTo(page,page.getByLabel('Medicamento',{exact:true}))).fill('Medicamento cadastrado pelo idoso');await (await advanceTo(page,page.getByLabel('Dosagem',{exact:true}))).fill('1 comprimido');
+ const medication = await advanceTo(page,page.getByLabel('Medicamento',{exact:true}));
+ await medication.fill('Medicamento ');
+ await page.setViewportSize({width:390,height:370});
+ await medication.pressSequentially('cadastrado pelo idoso');
+ await page.setViewportSize({width:390,height:844});
+ await expect(medication).toHaveValue('Medicamento cadastrado pelo idoso');
+ await (await advanceTo(page,page.getByLabel('Dosagem',{exact:true}))).fill('1 comprimido');
  await (await advanceTo(page,page.getByLabel('Horário 1',{exact:true}))).fill('20:00');await (await advanceTo(page,page.getByLabel('Início do uso',{exact:true}))).fill('2026-11-13');await (await advanceTo(page,page.getByLabel('Fim do uso',{exact:true}))).fill('2026-12-13');
  await (await advanceTo(page,page.getByRole('button',{name:'Salvar',exact:true}))).click();await expect(page.getByText('Medicamento salvo.',{exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Editar',exact:true})).toBeVisible();
+ await expect(page.getByText('Medicamento cadastrado pelo idoso',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Voltar',exact:true}).click();await page.getByRole('button',{name:'Consultas',exact:true}).click();await page.getByRole('button',{name:'Adicionar consulta',exact:true}).click();
  await (await advanceTo(page,page.getByLabel('Médico(a)',{exact:true}))).fill('Dra. Teste');await (await advanceTo(page,page.getByLabel('Especialidade',{exact:true}))).fill('Clínica geral');await (await advanceTo(page,page.getByLabel('Data e hora (São Paulo)',{exact:true}))).fill('2026-12-01T14:00');await (await advanceTo(page,page.getByLabel('Local',{exact:true}))).fill('Clínica fictícia');
  await (await advanceTo(page,page.getByRole('button',{name:'Salvar',exact:true}))).click();await expect(page.getByText('Consulta salva.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Voltar',exact:true}).click();
+ await (await advanceTo(page,page.getByRole('button',{name:'Contatos',exact:true}))).click();
+ await page.getByRole('button',{name:'Adicionar contato',exact:true}).click();
+ await (await advanceTo(page,page.getByLabel('Nome do contato',{exact:true}))).fill('Contato adicionado');
+ await (await advanceTo(page,page.getByLabel('Telefone com DDD',{exact:true}))).fill('11900000100');
+ await (await advanceTo(page,page.getByLabel('Parentesco',{exact:true}))).fill('Amiga');
+ await (await advanceTo(page,page.getByRole('button',{name:'Salvar',exact:true}))).click();
+ await expect(page.getByText('Contato salvo.',{exact:true})).toBeVisible();
+ await page.reload();
+ await page.getByRole('tab',{name:'Idoso',exact:true}).click();
+ await (await advanceTo(page,page.getByRole('button',{name:'Contatos',exact:true}))).click();
+ await expect(await advanceTo(page,page.getByText('Contato adicionado',{exact:true}))).toBeVisible();
  await page.getByRole('tab',{name:'Início',exact:true}).click();await expect(page.getByText('Olá, Nome',{exact:true})).toBeVisible();await page.screenshot({path:'test-results/redesign-inicio.png',fullPage:true});
 });
 

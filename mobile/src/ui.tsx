@@ -108,12 +108,14 @@ const buttonColors = {
 export function Button({
   label,
   onPress,
+  icon,
   busy = false,
   disabled = false,
   tone = "blue",
 }: {
   label: string;
   onPress: () => void;
+  icon?: React.ReactElement;
   busy?: boolean;
   disabled?: boolean;
   tone?: "blue" | "red" | "light";
@@ -133,6 +135,7 @@ export function Button({
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.button,
         compact && {minHeight:44,paddingHorizontal:12,paddingVertical:8},
+        icon && {minHeight:56,flexDirection:"row",gap:8},
         {
           backgroundColor: pressed || hovered ? palette.active : palette.rest,
           opacity: busy || disabled ? 0.6 : 1,
@@ -142,14 +145,18 @@ export function Button({
       {busy ? (
         <ActivityIndicator color="white" />
       ) : (
-        <Text
-          style={[
-            styles.buttonText,
-            tone === "light" && { color: colors.dark },
-          ]}
-        >
-          {label}
-        </Text>
+        <>
+          {icon}
+          <Text
+            style={[
+              styles.buttonText,
+              tone === "light" && { color: colors.dark },
+              icon && {flexShrink:1},
+            ]}
+          >
+            {label}
+          </Text>
+        </>
       )}
     </Pressable>
   );

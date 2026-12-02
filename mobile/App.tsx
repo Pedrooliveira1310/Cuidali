@@ -11,7 +11,7 @@ import {AccountProfile,PasswordRecovery,LegalLink} from "./src/AccountScreens";
 import {Welcome} from "./src/Welcome";
 import {ElderCalendar} from "./src/Calendar";
 import {ActionFeedback, FeedbackNotice, type Feedback} from "./src/ActionFeedback";
-import React, { useEffect, useState, useCallback, useRef, useContext } from "react";
+import React, { useEffect, useEffectEvent, useState, useCallback, useRef, useContext } from "react";
 import {
   AppState,
   useWindowDimensions,
@@ -22,7 +22,6 @@ import {
   Platform,
   ActivityIndicator,
   Modal,
-  type LayoutChangeEvent,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
@@ -96,6 +95,14 @@ const appointmentFields: Field[] = [
     placeholder: "DD/MM/AAAA HH:MM",
   },
   { key: "location", label: "Local" },
+];
+
+const elderCareLinks = [
+  {label:"Medicamentos",icon:"pills"},
+  {label:"Consultas",icon:"calendar"},
+  {label:"Dores",icon:"pain"},
+  {label:"Contatos",icon:"contacts"},
+  {label:"Vínculos",icon:"link"},
 ];
 const statusLabel: Record<string, string> = {
   taken: "✓ Já tomou",
@@ -1448,7 +1455,7 @@ function Links({
   }
   return (
     <>
-      {caregiver?<ScreenHeading label="Meus idosos" description="Pessoas vinculadas ao seu perfil de cuidador." icon="elder"/>
+      {caregiver?<ScreenHeading label="Vínculos" description="Pessoas vinculadas ao seu perfil de cuidador." icon="link"/>
         :<Text accessibilityRole="header" style={room>0&&room<420?s.subtitle:s.title}>Pessoas vinculadas</Text>}
       {user.role==="caregiver" && state.data && <Text style={s.muted}>
         {state.data.items.length === 1 ? "1 pessoa vinculada" : state.data.items.length+" pessoas vinculadas"}
@@ -1917,28 +1924,47 @@ function CaregiverNotices({onOpenAlerts}:{onOpenAlerts:()=>void}) {
   </Card>;
 }
 
-function Reminders({user,navigate,onRecorded}:{user:User;navigate:(tab:string)=>void;onRecorded:()=>void}) {
+type ReminderNotifications = {
+  date: string;
+  doses: (ChatDose & {status:string})[];
+  items: {id:number;kind:string}[];
+};
+
+function Reminders({user,canShow,navigate,onRecorded}:{
+  user:User;canShow:boolean;navigate:(tab:string)=>void;onRecorded:()=>void;
+}) {
   const compact = useWindowDimensions().width < 600;
-  const [notice,setNotice]=useState<any>(null),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+  const [notice,setNotice]=useState<(ChatDose & {date:string})|null>(null);
+  const [error,setError]=useState(""),[busy,setBusy]=useState(false);
   const seen=useRef(new Set<string>());
-  useEffect(()=>{let alive=true;async function poll(){try{
-    const data=await api('/notifications');if(!alive)return;
+  const onNotifications=useEffectEvent((data:ReminderNotifications)=>{
     if(user.role==='elder'){
+      if (!canShow || notice || busy) return;
       const time=new Date().toLocaleTimeString('sv-SE',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'});
-      const due=data.doses.find((d:any)=>d.status!=='taken'&&d.time<=time&&!seen.current.has(data.date+':'+d.time_id));
-      if(due){seen.current.add(data.date+':'+due.time_id);setNotice({...due,date:data.date});speak(`Lembrete de medicamento. ${due.name}, ${due.dosage}. Confira a dose antes de confirmar.`);}
+      const due=data.doses.find(d=>d.status!=='taken'&&d.time<=time&&!seen.current.has(data.date+':'+d.time_id));
+      if(due){
+        seen.current.add(data.date+':'+due.time_id);
+        setError("");
+        setNotice({...due,date:data.date});
+        speak(`Lembrete de medicamento. ${due.name}, ${due.dosage}. Confira a dose antes de confirmar.`);
+      }
     }else if(Platform.OS==='web'&&!isBrowserDemo()&&!window.CuidaliNative&&!window.CuidaliWebPush?.isEnabled()&&'Notification' in window&&Notification.permission==='granted'){
       for(const a of data.items){const key='alert:'+a.id;if(!seen.current.has(key)){seen.current.add(key);new Notification(a.kind==='sos'?'Cuidali · Pedido de ajuda':'Cuidali · Novo aviso de cuidado',{body:'Abra o painel para acompanhar.',tag:key});}}
     }
-  }catch{} }
+  });
+  useEffect(()=>{let alive=true;async function poll(){try{
+    const data=await api<ReminderNotifications>('/notifications');
+    if(alive) onNotifications(data);
+  }catch{}}
   poll();const timer=setInterval(poll,20000);return()=>{alive=false;clearInterval(timer);};},[user.id]);
-  if(!notice)return null;
+  if(!notice || !canShow)return null;
+  const activeNotice=notice;
   async function confirm(status:string) {
     if (busy) return;
     setBusy(true);
     setError("");
     try {
-      await api(`/elders/${user.id}/doses/${notice.time_id}`,"POST",{date:notice.date,status});
+      await api(`/elders/${user.id}/doses/${activeNotice.time_id}`,"POST",{date:activeNotice.date,status});
       setNotice(null);
       onRecorded();
       navigate("Início");
@@ -2196,20 +2222,23 @@ function Cuidali({onPreferencesChange}:{onPreferencesChange:React.ComponentProps
       );
     else if (tab === "Meus dados") screen=<AccountProfile user={user} onSaved={setUser} />;
     else if (tab === "Cuidados" && elderLayout)
-      screen = <><Text accessibilityRole="header" style={s.title}>Meu cuidado</Text>
-        <ElderPages label="Menu">
-          <View key="routine" style={shortWide?s.row:{gap:8}}>
-            {["Medicamentos", "Consultas", "Dores", "Contatos", "Vínculos"].map(label =>
-              <Button key={label} label={label} tone="light" onPress={() => setTab(label)} />)}
-          </View>
-          <View key="account" style={shortWide?s.row:{gap:8}}>
-            <Button label="Meus dados" tone="light" onPress={()=>setTab("Meus dados")} />
-            <View style={s.row}><LegalLink kind="terms" /><LegalLink kind="privacy" /></View>
-            <Button label="Avisos neste dispositivo" tone="light" onPress={() => setTab("Avisos")} />
-            <Button label={demo ? "Sair da demonstração" : "Sair da conta"} tone="red" busy={logoutBusy} onPress={() => confirmAction("Sair desta conta?", logout)} />
-          </View>
+      screen = <>
+        <Text accessibilityRole="header" style={s.title}>Meu cuidado</Text>
+        <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>
+          {elderCareLinks.map(({label,icon}) =>
+            <View key={label} style={{flexGrow:1,flexBasis:appearance.size==="normal" ? 136 : "100%"}}>
+              <Button label={label} tone="light" icon={<AppIcon name={icon} size={22}/>} onPress={()=>setTab(label)}/>
+            </View>)}
+        </View>
+        <View style={{gap:8,paddingTop:4}}>
+          <Text accessibilityRole="header" style={s.subtitle}>{demo?"Demonstração":"Minha conta"}</Text>
           {demo && <Button label="Ver como cuidador" tone="light" onPress={()=>loggedIn(switchDemoProfile())} />}
-        </ElderPages></>;
+          <Button label="Meus dados" tone="light" onPress={()=>setTab("Meus dados")} />
+          {!demo && <Button label="Avisos neste dispositivo" tone="light" onPress={()=>setTab("Avisos")} />}
+          <View style={s.row}><LegalLink kind="terms" /><LegalLink kind="privacy" /></View>
+          <Button label={demo ? "Sair da demonstração" : "Sair da conta"} tone="red" busy={logoutBusy} onPress={() => confirmAction("Sair desta conta?", logout)} />
+        </View>
+      </>;
     else if (tab === "Avisos" && elderLayout) screen = <>
       <Text style={s.title}>Avisos</Text>
       {Platform.OS === "web" && !!window.CuidaliNative ? <>
@@ -2287,12 +2316,14 @@ function Cuidali({onPreferencesChange}:{onPreferencesChange:React.ComponentProps
       );
   }
   const fixedContent=elderLayout && !compactOverflow && appearance.size==="normal" && !appearance.targets;
-  const Content = fixedContent ? View : ScrollView;
   const readingId="cuidali-conteudo-atual";
   const landscapeTools=elderLayout&&shortWide;
-  const tools=<View style={{flexDirection:landscapeTools?"column":"row",alignItems:"center",gap:appearance.targets?12:6}}>
-    <ReadScreenButton key={tab} screenId={readingId} onUnavailable={message=>notify(message,true)} showLabel={desktop&&!elderLayout}/>
-    <UtilityButton icon="accessibility" label="Acessibilidade" onPress={()=>setAccessibilityOpen(true)} showLabel={desktop&&!elderLayout}/>
+  const showToolLabels=elderLayout ? !landscapeTools : desktop;
+  const tools=<View style={{flexDirection:landscapeTools?"column":"row",flexWrap:"wrap",justifyContent:"flex-end",
+    alignItems:"center",gap:appearance.targets?12:6}}>
+    <ReadScreenButton key={tab} screenId={readingId} onUnavailable={message=>notify(message,true)}
+      showLabel={showToolLabels} shortLabel={elderLayout}/>
+    <UtilityButton icon="accessibility" label="Acessibilidade" onPress={()=>setAccessibilityOpen(true)} showLabel={showToolLabels}/>
   </View>;
   return (
     <ElderLayout.Provider value={elderLayout}>
@@ -2328,22 +2359,19 @@ function Cuidali({onPreferencesChange}:{onPreferencesChange:React.ComponentProps
               paddingTop:4,paddingBottom:2,paddingHorizontal:elderLayout?16:25,alignItems:"flex-end"}}>
             {tools}
           </View>}
-          <Content nativeID={readingId} {...(fixedContent ? {
-            testID:elderLayout?"elder-content":undefined,
-            onLayout:elderLayout?({nativeEvent}:LayoutChangeEvent)=>setElderHeight(Math.round(nativeEvent.layout.height)):undefined,
-            style:[s.content,{
-              flex:1,minHeight:0,overflow:"hidden",maxWidth:shortWide ? Math.min(740,width-116) : 550,
+          <View style={{flex:1,minHeight:0}}
+            onLayout={({nativeEvent})=>setElderHeight(Math.round(nativeEvent.layout.height))}>
+          {/* Keep the same container mounted as the keyboard changes the available height. */}
+          <ScrollView nativeID={readingId} ref={scroll} keyboardShouldPersistTaps="handled"
+            testID={elderLayout?"elder-content":undefined}
+            contentContainerStyle={[s.content,fixedContent ? {
+              flexGrow:1,maxWidth:shortWide ? Math.min(740,width-116) : 550,
               paddingHorizontal:width >= 380 ? 22 : 16,
               paddingVertical:height < 640 ? 8 : 20,
               gap:height < 640 ? 6 : 12,
-            }],
-          } : {
-            ref:scroll, keyboardShouldPersistTaps:"handled",
-            testID:elderLayout?"elder-content":undefined,
-            contentContainerStyle:[s.content, elderLayout
+            } : elderLayout
               ? {maxWidth:landscapeTools?Math.min(740,width-116):550,paddingHorizontal:12,paddingVertical:10,gap:8}
-              : desktop && {padding:28,paddingTop:12,paddingBottom:user?82:28,maxWidth:user?1390:1240}],
-          })}>
+              : desktop && {padding:28,paddingTop:12,paddingBottom:user?82:28,maxWidth:user?1390:1240}]}>
             {!!sessionMessage && (
               <Text accessibilityRole="alert" style={s.error}>
                 {sessionMessage}
@@ -2379,7 +2407,6 @@ function Cuidali({onPreferencesChange}:{onPreferencesChange:React.ComponentProps
                   </View>
                 )}
                 {tab !== "Início" && !(elderLayout && (["Cuidados","SOS","Dores"].includes(tab)||(shortWide&&tab==="Calendário"))) && <BackButton onPress={goBack} />}
-                {!demo&&<Reminders user={user} navigate={setTab} onRecorded={()=>setDoseRevision(value=>value+1)} />}
                 {elderLayout && tab !== "Início"
                   ? <View testID="elder-screen" style={{marginVertical:"auto",flexShrink:0,gap:height < 640 ? 8 : 14}}>{screen}</View>
                   : screen}
@@ -2391,7 +2418,8 @@ function Cuidali({onPreferencesChange}:{onPreferencesChange:React.ComponentProps
                 {Platform.OS !== "web" && !androidWebPackage && <Button label="Configurar servidor" tone="light" onPress={() => setSetup(true)} />}
               </>
             )}
-          </Content>
+          </ScrollView>
+          </View>
         </KeyboardAvoidingView>
         {user && (!desktop || elderLayout) && <CareTabs caregiver={caregiver} screen={tab} onNavigate={setTab}/>}
         </View>
@@ -2428,6 +2456,8 @@ function Cuidali({onPreferencesChange}:{onPreferencesChange:React.ComponentProps
             </SafeAreaView>
           </KeyboardAvoidingView>
         </Modal>}
+        {user && !demo && <Reminders key={user.id} user={user} canShow={tab==="Início"&&!assistantOpen&&!accessibilityOpen}
+          navigate={setTab} onRecorded={()=>setDoseRevision(value=>value+1)} />}
         <AccessibilityPanel visible={accessibilityOpen} onClose={closeAccessibility} onChange={onPreferencesChange}/>
       </SafeAreaView>
     </SafeAreaProvider>

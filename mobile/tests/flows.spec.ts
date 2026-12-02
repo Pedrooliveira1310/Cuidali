@@ -144,6 +144,11 @@ test("cadastro, vínculo e cuidados com API e banco reais", async ({
     .click();
   await page.getByTestId("pain-body-map").getByRole("button",{name:"Joelho esquerdo",exact:true}).click();
   await (await advanceTo(page,page.getByRole("button",{name:/^4(?: ✓)?$/}))).click();
+  const painNote = await advanceTo(page,page.getByLabel("Observação",{exact:true}));
+  await painNote.fill("Ao subir a escada");
+  await page.setViewportSize({width:390,height:370});
+  await painNote.pressSequentially(" de casa");
+  await page.setViewportSize({width:390,height:844});
   await (await advanceTo(page,page.getByRole("button",{name:"Salvar registro de dor",exact:true}))).click();
   await expect(
     page.getByText(
@@ -153,6 +158,7 @@ test("cadastro, vínculo e cuidados com API e banco reais", async ({
   await caregiver.getByRole("tab", { name: "Cuidados", exact: true }).click();
   await caregiver.getByRole("button", { name: "Dores", exact: true }).click();
   await expect(caregiver.getByText("4/10 · Joelho esquerdo")).toBeVisible();
+  await expect(caregiver.getByText(/Ao subir a escada de casa/)).toBeVisible();
   await expect(caregiver.getByTestId("pain-location-preview")).toBeVisible();
   await caregiver
     .getByRole("button", { name: "Marcar como visto", exact: true })
