@@ -2,7 +2,15 @@
 
 Aplicação de cuidado compartilhado para pessoas idosas e seus cuidadores. Site e APK usam a mesma interface React Native Web e a mesma API PHP com MySQL. O vínculo por código autoriza o compartilhamento de dados com múltiplos cuidadores.
 
-Site publicado: https://cuidali-production.up.railway.app
+## Entrega do TCC
+
+- [Abrir o Cuidali online](https://cuidali-production.up.railway.app/)
+- [Ler a documentação do TCC em PDF](Kannali_Cuidali_documentacao_v3.pdf)
+- [Consultar os testes, o roteiro de apresentação e as pendências](VALIDACAO.md)
+
+Na tela inicial, use a demonstração para experimentar os perfis de pessoa idosa e cuidador com dados fictícios, sem criar conta.
+
+A versão web de 2 de dezembro de 2026 inclui ajustes de rotina e edição no celular, listas responsivas nos registros, preferências de acessibilidade por perfil e acompanhamento de pedidos de ajuda nos dois perfis.
 
 ## Recursos
 

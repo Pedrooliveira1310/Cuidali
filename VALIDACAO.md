@@ -1,5 +1,11 @@
 # Cuidali — atualização de interface e conta
 
+## Conferência de entrega em 3 de dezembro de 2026
+
+A versão web da branch `release/cuidali-unificado` em `4a2fb5e` foi conferida no [endereço público](https://cuidali-production.up.railway.app/). A página e a [verificação da API e do banco](https://cuidali-production.up.railway.app/health) retornaram HTTP 200. O JavaScript servido corresponde ao do repositório após normalizar as quebras de linha.
+
+Na cópia local dessa versão, passaram a verificação do TypeScript, 8 testes unitários e 12 cenários no Chrome. Os cenários incluem preferências de acessibilidade por perfil, rotina, medicamentos, consultas e o pedido de ajuda simulado entre os dois perfis. As verificações em aparelhos físicos e a entrega real de notificações continuam pendentes.
+
 ## Rodada local de 2 de dezembro de 2026
 
 Base sincronizada com o commit `508d785` de 27/11/2026. A [prévia local](http://127.0.0.1:8010/) usa um banco MariaDB isolado. Os cenários de escrita automatizados usaram bancos de teste separados.
@@ -25,7 +31,7 @@ Base sincronizada com o commit `508d785` de 27/11/2026. A [prévia local](http:/
 - Confirmar no iPhone físico com o teclado do iOS aberto, incluindo digitação e colagem, leitura em voz alta, navegação e instalação pela tela inicial.
 - Validar o aplicativo Android instalado e a entrega de push em dispositivo. A compilação assinada depende do SDK e da chave de assinatura da equipe.
 - Homologar entrega real de e-mail e push e respostas do provedor externo de IA no ambiente configurado. Os testes locais cobriram a recuperação, as regras e a fila de avisos e o Assistente com as regras locais.
-- Publicar o pacote validado no ambiente compartilhado quando for a hora de disponibilizar as correções no mesmo endereço para casa e SENAI. Esta rodada foi executada localmente.
+- A publicação da versão foi conferida em 3 de dezembro de 2026.
 
 ## Histórico
 
@@ -93,3 +99,4 @@ Para o ensaio em dois aparelhos, use contas fictícias vinculadas num ambiente d
 A foto ilustrativa foi gerada no ImageGen integrado e otimizada para a web em `mobile/assets/brand/cuidado-em-familia.jpg`.
 
 > Use case: photorealistic-natural. Asset type: photo for the opening of Cuidali, a Brazilian family-care web app. Landscape 4:3 editorial photograph of a Brazilian woman in her early seventies and her adult daughter in her forties at a dining table in an understated Brazilian home. The older woman is holding and using her own smartphone while the daughter sits beside her and looks naturally at the same screen; both are relaxed, quietly smiling, with the older woman taking the lead. Morning window light, candid warm atmosphere, restrained blue and cream clothing, soft greenery and a clear uncluttered background. Medium shot, frame both faces and the phone near the middle so the photograph also crops well in a wide mobile strip. Realistic hands and age texture. No writing, interface overlays, readable screen, logos, medical setting, or watermark.
+
