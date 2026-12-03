@@ -333,6 +333,30 @@ test("atualização offline preserva dados e bloqueia doses; revogação limpa t
     page.getByText("Remédio protegido", { exact: false }),
   ).toHaveCount(0);
 });
+for (const layout of ["menu do celular", "barra recolhida no computador"] as const) {
+  test(`cuidador sem vínculos sai pelo ${layout}`, async ({ page }) => {
+    const desktop = layout === "barra recolhida no computador";
+    await page.setViewportSize(desktop ? { width: 1280, height: 900 } : { width: 390, height: 844 });
+    await setup(page, caregiver, async (route, path) => {
+      if (path !== "/links") return false;
+      await route.fulfill({ json: { items: [] } });
+      return true;
+    });
+    if (desktop) {
+      await page.getByRole("button", { name: "Recolher menu", exact: true }).click();
+    } else {
+      await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+    }
+    const revoked = page.waitForResponse(response =>
+      new URL(response.url()).pathname === "/auth/logout" && response.request().method() === "POST");
+    await page.getByRole("button", { name: "Sair da conta", exact: true }).click();
+    expect((await revoked).ok()).toBeTruthy();
+    await expect(page.getByText("Você saiu da conta.", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Já tenho conta · Entrar", exact: true })).toBeVisible();
+  });
+}
+
 test("sair offline encerra localmente e informa falha de revogação", async ({
   page,
 }) => {

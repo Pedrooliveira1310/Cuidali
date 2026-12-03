@@ -16,6 +16,8 @@ type SidebarProps = NavigationProps & {
   collapsed?: boolean;
   drawer?: boolean;
   onToggle: () => void;
+  exitLabel?: string;
+  onExit?: () => void;
 };
 
 const routine: Entry[] = [
@@ -121,7 +123,7 @@ function ShortcutGroup({title,items,screen,onNavigate,expanded,onToggle}:{
   );
 }
 
-export function CareSidebar({name,caregiver,screen,onNavigate,collapsed=false,drawer=false,onToggle}:SidebarProps) {
+export function CareSidebar({name,caregiver,screen,onNavigate,collapsed=false,drawer=false,onToggle,exitLabel,onExit}:SidebarProps) {
   const toggleLabel = drawer ? "Fechar menu" : collapsed ? "Expandir menu" : "Recolher menu";
   const [routineOpen,setRoutineOpen] = useState(true);
   const [accountOpen,setAccountOpen] = useState(()=>account.some(item=>item.screen===screen));
@@ -160,6 +162,15 @@ export function CareSidebar({name,caregiver,screen,onNavigate,collapsed=false,dr
           <Text style={styles.profileRole}>{caregiver?"Cuidador":"Pessoa idosa"}</Text>
         </View>}
       </Pressable>
+      {onExit && <Pressable accessibilityRole="button" accessibilityLabel={exitLabel}
+        onPress={onExit}
+        style={({pressed,hovered}:{pressed:boolean;hovered?:boolean})=>[
+          styles.sideItem,collapsed&&styles.sideIcon,
+          (pressed||hovered)&&{backgroundColor:"#254F78"},
+        ]}>
+        <AppIcon name="logout" size={23} color={pale}/>
+        {!collapsed && <Text style={styles.sideLabel}>{exitLabel}</Text>}
+      </Pressable>}
     </View>
   );
 }

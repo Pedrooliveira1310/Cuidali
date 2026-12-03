@@ -30,6 +30,7 @@ const paths:Record<string,string>={
  pain:'M20.8 4.8a5.5 5.5 0 0 0-7.8 0L12 5.9l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l8.9 8.9 8.8-8.9a5.5 5.5 0 0 0 0-7.8ZM3 12h5l2-3 2 6 2-3h7',
  menu:'M4 6h16M4 12h16M4 18h16',
  sidebar:'M3 4h18v16H3ZM9 4v16',
+ logout:'M10 4H4v16h6m3-8h8m-4-4 4 4-4 4',
  close:'M6 6l12 12M18 6 6 18',
  down:'m5 9 7 7 7-7',
  up:'m5 15 7-7 7 7',

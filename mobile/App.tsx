@@ -2211,6 +2211,7 @@ export default function App() {
   },[user?.id,demo]);
   async function logout() {
     if (logoutBusy) return;
+    setDrawerOpen(false);
     if (demo) {
       endBrowserDemo();
       setUser(null);
@@ -2244,6 +2245,9 @@ export default function App() {
           (cleared ? "" : " Não foi possível limpar o armazenamento seguro."),
       );
   }
+  const exitLabel = demo ? "Sair da demonstração" : "Sair da conta";
+  const confirmLogout = () => confirmAction("Sair desta conta?", logout);
+  const caregiverExit = caregiver && !demo ? {exitLabel, onExit: confirmLogout} : {};
 
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   useEffect(() => {
@@ -2296,7 +2300,7 @@ export default function App() {
           <Button label="Meus dados" tone="light" onPress={()=>setTab("Meus dados")} />
           {!demo && <Button label="Avisos neste dispositivo" tone="light" onPress={()=>setTab("Avisos")} />}
           <View style={s.row}><LegalLink kind="terms" /><LegalLink kind="privacy" /></View>
-          <Button label={demo ? "Sair da demonstração" : "Sair da conta"} tone="red" busy={logoutBusy} onPress={() => confirmAction("Sair desta conta?", logout)} />
+          <Button label={exitLabel} tone="red" busy={logoutBusy} onPress={confirmLogout} />
         </View>
       </>;
     else if (tab === "Avisos" && elderLayout) screen = <>
@@ -2327,12 +2331,12 @@ export default function App() {
           <MenuRow label="Meus dados" subtitle="Perfil, e-mail e entrada com biometria" icon="person" onPress={()=>setTab('Meus dados')}/>
           <View style={{flexDirection:'row',flexWrap:'wrap',gap:12}}><LegalLink kind="terms" /><LegalLink kind="privacy" /></View>
           {!demo && caregiver && <CaregiverNotices onOpenAlerts={()=>setTab("Alertas")}/>}
-          <Button
+          {!desktop && !demo && <Button
             label="Sair da conta"
             tone="red"
-            onPress={() => confirmAction("Sair desta conta?", logout)}
+            onPress={confirmLogout}
             busy={logoutBusy}
-          />
+          />}
         </>
       );
     else if (!elder)
@@ -2398,7 +2402,7 @@ export default function App() {
           style={{flex:1,flexDirection:desktop&&!elderLayout?"row":"column"}}>
         {user && desktop && !elderLayout && (
           <CareSidebar name={user.name} caregiver={caregiver} screen={tab} onNavigate={setTab}
-            collapsed={railCollapsed} onToggle={()=>setRailCollapsed(value=>!value)}/>
+            collapsed={railCollapsed} onToggle={()=>setRailCollapsed(value=>!value)} {...caregiverExit}/>
         )}
         <KeyboardAvoidingView
           style={{ flex: 1, minWidth:0 }}
@@ -2499,7 +2503,7 @@ export default function App() {
         {user && !desktop && !elderLayout && (
           <CareDrawer name={user.name} caregiver={caregiver} screen={tab} visible={drawerOpen}
             onToggle={()=>setDrawerOpen(false)}
-            onNavigate={next=>{setDrawerOpen(false);setTab(next);}}/>
+            onNavigate={next=>{setDrawerOpen(false);setTab(next);}} {...caregiverExit}/>
         )}
         {!!user && !!elder && <Modal visible={assistantOpen} transparent onRequestClose={closeAssistant}>
           <KeyboardAvoidingView behavior={Platform.OS==="ios"?"padding":undefined} style={{flex:1}}>
