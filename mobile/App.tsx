@@ -7,7 +7,7 @@ import {todaySP} from "./src/validation";
 import { ElderLayout, ElderPages, ElderRecordList, ElderViewport } from "./src/ElderPages";
 import {AppIcon,BrandMark,AuthBrandPanel,BrandHeader,DayHero,MenuTile,MenuRow} from "./src/Visual";
 import {CareDrawer,CareSidebar,CareTabs,MenuToggle} from "./src/CareNavigation";
-import {AccountProfile,PasswordRecovery,LegalLink} from "./src/AccountScreens";
+import {AccountProfile,PasswordRecovery,LegalLinks} from "./src/AccountScreens";
 import {Welcome} from "./src/Welcome";
 import {ElderCalendar} from "./src/Calendar";
 import {ActionFeedback, FeedbackNotice, type Feedback} from "./src/ActionFeedback";
@@ -439,9 +439,7 @@ function Auth({onLogin,onScreenChange,wide}:{
           </View>
         </>
       )}
-      <View style={{flexDirection:"row",flexWrap:"wrap",justifyContent:"center",gap:16}}>
-        <LegalLink kind="terms" /><LegalLink kind="privacy" />
-      </View>
+      <LegalLinks />
     </>
   );
   if (landing) return <View style={{width:"100%",gap:16}}>{content}</View>;
@@ -2352,7 +2350,7 @@ export default function App() {
           {demo && <Button label="Ver como cuidador" tone="light" align="start" icon={<AppIcon name="switchUser" size={24}/>} onPress={()=>loggedIn(switchDemoProfile())} />}
           <Button label="Meus dados" tone="light" align="start" icon={<AppIcon name="person" size={24}/>} onPress={()=>setTab("Meus dados")} />
           {!demo && <Button label="Avisos neste dispositivo" tone="light" align="start" icon={<AppIcon name="bell" size={24}/>} onPress={()=>setTab("Avisos")} />}
-          <View style={s.row}><LegalLink kind="terms" withIcon /><LegalLink kind="privacy" withIcon /></View>
+          <LegalLinks />
           <Button label={exitLabel} tone="red" align="start" icon={<AppIcon name="logout" size={24} color="#FFF"/>} busy={logoutBusy} onPress={confirmLogout} />
         </View>
       </>;
@@ -2382,7 +2380,7 @@ export default function App() {
           <MenuRow label="Vínculos" subtitle={caregiver?"Pessoas que você acompanha":"Quem compartilha o cuidado com você"} icon="link" onPress={()=>setTab('Vínculos')}/>
           <Text style={[s.subtitle,{marginTop:12}]}>Sua conta</Text>
           <MenuRow label="Meus dados" subtitle="Perfil, e-mail e entrada com biometria" icon="person" onPress={()=>setTab('Meus dados')}/>
-          <View style={{flexDirection:'row',flexWrap:'wrap',gap:12}}><LegalLink kind="terms" withIcon /><LegalLink kind="privacy" withIcon /></View>
+          <LegalLinks />
           {!demo && caregiver && <CaregiverNotices onOpenAlerts={()=>setTab("Alertas")}/>}
           {!desktop && !demo && <Button
             label="Sair da conta"

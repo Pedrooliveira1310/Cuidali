@@ -1,4 +1,4 @@
-import {Pressable,Text,appearanceColor,useAppearance} from "./Appearance";
+import {Pressable,Text,View} from "./Appearance";
 import React,{useState,useEffect} from 'react';
 import {Platform,Linking} from 'react-native';
 import {api,getServer,User} from './api';
@@ -6,20 +6,34 @@ import {isBrowserDemo} from './demo';
 import {BackButton,Button,Form,colors,sexField,styles as s} from './ui';
 import {AppIcon} from './Visual';
 
-export function LegalLink({kind,withIcon=false}:{kind:'terms'|'privacy';withIcon?:boolean}) {
- const appearance=useAppearance();
- const label=kind==='terms'?'Termos de Uso':'Política de Privacidade';
- const path=kind==='terms'?'/termos-de-uso.html':'/privacidade.html';
- const href=(getServer()||'https://cuidali-production.up.railway.app')+path;
- const icon=withIcon ? <AppIcon name={kind==='terms'?'document':'shield'} size={20}/> : null;
- if(Platform.OS==='web') return <a href={href} target="_blank" rel="noopener noreferrer"
-   style={{color:appearanceColor(colors.blue,"ink",appearance) as string,fontSize:Math.round(18*appearance.factor),
-     lineHeight:1.35,fontWeight:appearance.bold?700:400,paddingBlock:appearance.targets?15:10,
-     display:withIcon?'inline-flex':undefined,alignItems:'center',gap:6}}>{icon}{label}</a>;
- return <Pressable accessibilityRole="link" accessibilityLabel={label} onPress={()=>{void Linking.openURL(href);}}
-   style={{flexDirection:'row',alignItems:'center',gap:6,paddingVertical:10}}>{icon}
-   <Text style={{color:colors.blue,fontSize:18,lineHeight:24,textDecorationLine:'underline'}}>{label}</Text>
- </Pressable>;
+const legalDocuments = [
+  { label: "Termos de Uso", path: "/termos-de-uso.html", icon: "document", color: colors.blue, tint: "#E8F1FD" },
+  { label: "Política de Privacidade", path: "/privacidade.html", icon: "shield", color: colors.green, tint: "#E4F3EE" },
+];
+
+export function LegalLinks() {
+  const origin = getServer() || "https://cuidali-production.up.railway.app";
+  const web = Platform.OS === "web";
+  return <View style={{ width: "100%", maxWidth: 540, alignSelf: "center", flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+    {legalDocuments.map(({ label, path, icon, color, tint }) => {
+      const href = origin + path;
+      const webLink = web ? { href, hrefAttrs: window.CuidaliNative ? undefined : { target: "_blank", rel: "noopener noreferrer" } } : {};
+      return <Pressable key={path} {...webLink} accessibilityRole="link" accessibilityLabel={label}
+        onPress={web ? undefined : () => { void Linking.openURL(href); }}
+        style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({
+          flexBasis: 148, flexGrow: 1, flexDirection: "row", alignItems: "center", gap: 8,
+          minHeight: 54, paddingVertical: 7, paddingHorizontal: 9, borderWidth: 1, borderRadius: 12,
+          borderColor: pressed || hovered ? color : "#C8D9E5",
+          backgroundColor: pressed || hovered ? tint : "#FFF", textDecorationLine: "none",
+        })}>
+        <View style={{ width: 32, height: 32, flexShrink: 0, alignItems: "center", justifyContent: "center", borderRadius: 9, backgroundColor: tint }}>
+          <AppIcon name={icon} size={19} color={color} />
+        </View>
+        <Text style={{ flex: 1, minWidth: 0, color: colors.dark, fontSize: 15, lineHeight: 19, fontWeight: "700" }}>{label}</Text>
+        <AppIcon name="chevron" size={15} color={color} />
+      </Pressable>;
+    })}
+  </View>;
 }
 
 export function AccountProfile({user,onSaved}:{user:User;onSaved:(user:User)=>void}){

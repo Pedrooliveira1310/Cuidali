@@ -437,6 +437,16 @@ public final class MainActivity extends Activity {
 
                 Uri uri = req.getUrl();
 
+                if (req.isForMainFrame() && sameOrigin(uri)
+                        && ("/termos-de-uso.html".equals(uri.getPath()) || "/privacidade.html".equals(uri.getPath()))) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); }
+                    catch (ActivityNotFoundException e) {
+                        new AlertDialog.Builder(MainActivity.this).setMessage("Navegador indisponível neste aparelho.")
+                            .setPositiveButton("OK", null).show();
+                    }
+                    return true;
+                }
+
                 if (req.isForMainFrame() && "tel".equals(uri.getScheme()) && uri.getSchemeSpecificPart().matches("\\+?[0-9]{8,15}")) {
 
                     try { startActivity(new Intent(Intent.ACTION_DIAL, uri)); }

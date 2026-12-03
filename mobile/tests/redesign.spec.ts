@@ -189,12 +189,16 @@ test('entrada, recuperação e textos de privacidade são acessíveis',async({pa
  await expect(page.getByText('Recuperar minha senha',{exact:true})).toBeVisible();
  await expect(page.getByLabel('E-mail cadastrado',{exact:true})).toHaveAttribute('type','email');
  await page.getByRole('button',{name:'Voltar · Voltar para entrar',exact:true}).click();
- const privacy=page.getByRole('link',{name:'Política de Privacidade',exact:true});
- const href=await privacy.getAttribute('href');
- expect(href).toMatch(/\/privacidade\.html$/);
- const document=await page.request.get(href!);
- expect(document.ok()).toBeTruthy();
- expect(await document.text()).toContain('Quais dados usamos');
+ for (const [label,path] of [['Termos de Uso','/termos-de-uso.html'],['Política de Privacidade','/privacidade.html']]) {
+  const link=page.getByRole('link',{name:label,exact:true});
+  const href=await link.getAttribute('href');
+  expect(new URL(href!).pathname).toBe(path);
+  expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  const [document]=await Promise.all([page.waitForEvent('popup'),link.click()]);
+  await document.waitForURL(href!);
+  await expect(document.getByRole('heading',{name:label,exact:true})).toBeVisible();
+  await document.close();
+ }
  await expect(page.getByRole('button',{name:'Esqueci minha senha',exact:true})).toBeVisible();
  await page.screenshot({path:'test-results/redesign-entrada.png',fullPage:true});
 });
