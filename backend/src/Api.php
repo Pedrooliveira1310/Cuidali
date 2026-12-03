@@ -55,9 +55,27 @@ final class Api {
     private function rate(string $key,int $max): void {
         if (!$this->withinRate($key,$max,900)) $this->fail(429,'Muitas tentativas. Aguarde 15 minutos.');
     }
-    private function activity(int $elder,string $action): void {
-        $this->query('INSERT INTO activities(elder_id,actor_id,action) VALUES(?,?,?)',[$elder,$this->user['id'],$action]);
+    private function activity(int $elder,string $action,?array $careDetails=null): void {
+        $this->query('INSERT INTO activities(elder_id,actor_id,action,care_details) VALUES(?,?,?,?)',[
+            $elder,$this->user['id'],$action,$careDetails===null ? null : json_encode($careDetails, JSON_THROW_ON_ERROR),
+        ]);
         if ((int)$this->user['id']===$elder) $this->query("UPDATE care_alerts SET status='resolved',resolved_at=UTC_TIMESTAMP() WHERE elder_id=? AND kind='inactivity' AND status<>'resolved'",[$elder]);
+    }
+    private function careChanges(int $elder): array {
+        $this->role('elder');
+        $items=$this->query(
+            "SELECT a.id,a.action,a.created_at,a.care_details,u.name AS actor_name
+             FROM activities a JOIN users u ON u.id=a.actor_id
+             WHERE a.elder_id=? AND a.actor_id<>a.elder_id AND a.action IN (
+                 'medication_saved','medication_deactivated','appointment_saved','appointment_cancelled','contact_saved','contact_deleted'
+             ) ORDER BY a.id DESC LIMIT 30",
+            [$elder],
+        )->fetchAll();
+        foreach ($items as &$item) {
+            $item['details']=$item['care_details']===null ? null : json_decode($item['care_details'],true,16,JSON_THROW_ON_ERROR);
+            unset($item['care_details']);
+        }
+        return ['items'=>$items];
     }
     private function authorize(int $elder): void {
         $valid=$this->user['role']==='elder' ? (int)$this->user['id']===$elder : (bool)$this->query('SELECT 1 FROM care_links WHERE elder_id=? AND caregiver_id=?',[$elder,$this->user['id']])->fetchColumn();
@@ -124,9 +142,10 @@ final class Api {
                 return ['elder_id'=>(int)$row['elder_id'],'message'=>'Vinculação concluída.'];
             });
         }
-        if (!preg_match('#^/elders/(\d+)/(dashboard|medications|doses|appointments|contacts|pains|sos|alerts|settings|assistant|activity)(?:/(\d+))?(?:/(seen))?$#',$path,$m)) $this->fail(404,'Rota não encontrada.');
+        if (!preg_match('#^/elders/(\d+)/(dashboard|medications|doses|appointments|contacts|pains|sos|alerts|settings|assistant|activity|care-changes)(?:/(\d+))?(?:/(seen))?$#',$path,$m)) $this->fail(404,'Rota não encontrada.');
         $elder=(int)$m[1]; $resource=$m[2]; $id=isset($m[3])?(int)$m[3]:0; $seen=($m[4]??'')==='seen';
         $this->authorize($elder);
+        if ($resource==='care-changes' && $method==='GET' && !$id && !$seen) return $this->careChanges($elder);
         if (in_array($resource,['sos','alerts','settings','assistant','activity'],true)) return $this->care($method,$elder,$resource,$id,$data);
         if ($resource==='dashboard' && $method==='GET' && !$id) return $this->dashboard($elder);
         if ($resource==='medications') return $this->medications($method,$elder,$id,$data);
@@ -240,7 +259,14 @@ final class Api {
         }
         if ($id) { $row=$this->item('medications',$id,$elder); if ($method==='PATCH' && !(int)$row['active']) $this->fail(409,'Medicamento desativado. Atualize a lista.'); }
         if ($method==='DELETE' && $id) {
-            $this->query('UPDATE medications SET active=0 WHERE id=?',[$id]); $this->activity($elder,'medication_deactivated'); return ['message'=>'Medicamento desativado; histórico preservado.'];
+            return $this->transaction(function() use($elder,$id) {
+                $previous=$this->query('SELECT name FROM medications WHERE id=? AND elder_id=? AND active=1 FOR UPDATE',[$id,$elder])->fetch();
+                if ($previous) {
+                    $this->query('UPDATE medications SET active=0 WHERE id=?',[$id]);
+                    $this->activity($elder,'medication_deactivated',['label'=>$previous['name']]);
+                }
+                return ['message'=>'Medicamento desativado; histórico preservado.'];
+            });
         }
         if (!(($method==='POST'&&!$id)||($method==='PATCH'&&$id))) $this->fail(405,'Método não permitido.');
         $name=$this->text($data,'name'); $dosage=$this->text($data,'dosage',60); $start=$this->date($data,'start_date'); $end=$this->date($data,'end_date');
@@ -250,12 +276,15 @@ final class Api {
         foreach($times as $time) if (!is_string($time)||!preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/',$time)) $this->fail(422,'Horário inválido. Use HH:MM.');
         if (count(array_unique($times))!==count($times)) $this->fail(422,'Não repita horários.');
         return $this->transaction(function() use($id,$elder,$name,$dosage,$start,$end,$times,$method) {
-            if ($id && !(int)$this->query('SELECT active FROM medications WHERE id=? AND elder_id=? FOR UPDATE',[$id,$elder])->fetchColumn()) $this->fail(409,'Medicamento desativado. Atualize a lista.');
+            $previous=$id ? $this->query('SELECT active,dosage FROM medications WHERE id=? AND elder_id=? FOR UPDATE',[$id,$elder])->fetch() : null;
+            if ($id && !(int)($previous['active']??0)) $this->fail(409,'Medicamento desativado. Atualize a lista.');
             if ($id) $this->query('UPDATE medications SET name=?,dosage=?,start_date=?,end_date=? WHERE id=?',[$name,$dosage,$start,$end,$id]);
             else { $this->query('INSERT INTO medications(elder_id,name,dosage,start_date,end_date) VALUES(?,?,?,?,?)',[$elder,$name,$dosage,$start,$end]); $id=(int)$this->db->lastInsertId(); }
             $this->query('UPDATE medication_times SET active=0 WHERE medication_id=?',[$id]);
             foreach($times as $time) $this->query('INSERT INTO medication_times(medication_id,time) VALUES(?,?) ON DUPLICATE KEY UPDATE active=1',[$id,$time]);
-            $this->activity($elder,'medication_saved'); if($method==='POST') http_response_code(201); return ['id'=>$id,'message'=>'Medicamento salvo.'];
+            $details=['label'=>$name,'created'=>$method==='POST'];
+            if ($previous && $previous['dosage']!==$dosage) $details['dosage']=['before'=>$previous['dosage'],'after'=>$dosage];
+            $this->activity($elder,'medication_saved',$details); if($method==='POST') http_response_code(201); return ['id'=>$id,'message'=>'Medicamento salvo.'];
         });
     }
     private function dose(int $elder,int $timeId,array $data): array {
@@ -272,34 +301,56 @@ final class Api {
     private function appointments(string $method,int $elder,int $id,array $data): array {
         if ($method==='GET') return ['items'=>$id?[$this->item('appointments',$id,$elder)]:$this->query('SELECT * FROM appointments WHERE elder_id=? ORDER BY scheduled_at',[$elder])->fetchAll()];
         if ($id) { $row=$this->item('appointments',$id,$elder); if ($method==='PATCH' && (int)$row['cancelled']) $this->fail(409,'Consulta cancelada. Atualize a lista.'); }
-        if ($method==='DELETE'&&$id) { $this->query('UPDATE appointments SET cancelled=1 WHERE id=?',[$id]); $this->activity($elder,'appointment_cancelled'); return ['message'=>'Consulta cancelada.']; }
+        if ($method==='DELETE'&&$id) {
+            return $this->transaction(function() use($elder,$id) {
+                $previous=$this->query('SELECT specialty FROM appointments WHERE id=? AND elder_id=? AND cancelled=0 FOR UPDATE',[$id,$elder])->fetch();
+                if ($previous) {
+                    $this->query('UPDATE appointments SET cancelled=1 WHERE id=?',[$id]);
+                    $this->activity($elder,'appointment_cancelled',['label'=>$previous['specialty']]);
+                }
+                return ['message'=>'Consulta cancelada.'];
+            });
+        }
         if (!(($method==='POST'&&!$id)||($method==='PATCH'&&$id))) $this->fail(405,'Método não permitido.');
         $doctor=$this->text($data,'doctor'); $specialty=$this->text($data,'specialty'); $location=$this->text($data,'location',200); $at=$this->text($data,'scheduled_at',16);
         $at=preg_replace('#^(\d{2})/(\d{2})/(\d{4})[ T]#','$3-$2-$1T',$at);
         $d=DateTimeImmutable::createFromFormat('!Y-m-d\TH:i',$at,new DateTimeZone('America/Sao_Paulo'));
         if (!$d||substr($at,0,4)==='0000'||$d->format('Y-m-d\TH:i')!==$at) $this->fail(422,'Data/hora inválida. Use AAAA-MM-DDTHH:MM no fuso de São Paulo.');
         $utc=$d->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
-        return $this->transaction(function() use($id,$elder,$doctor,$specialty,$location,$utc) {
+        return $this->transaction(function() use($id,$elder,$doctor,$specialty,$location,$utc,$method) {
             if ($id && (int)$this->query('SELECT cancelled FROM appointments WHERE id=? AND elder_id=? FOR UPDATE',[$id,$elder])->fetchColumn()) $this->fail(409,'Consulta cancelada. Atualize a lista.');
             if ($id) $this->query('UPDATE appointments SET doctor=?,specialty=?,location=?,scheduled_at=? WHERE id=?',[$doctor,$specialty,$location,$utc,$id]);
             else { $this->query('INSERT INTO appointments(elder_id,doctor,specialty,location,scheduled_at) VALUES(?,?,?,?,?)',[$elder,$doctor,$specialty,$location,$utc]); $id=(int)$this->db->lastInsertId(); http_response_code(201); }
-            $this->activity($elder,'appointment_saved'); return ['id'=>$id,'message'=>'Consulta salva.'];
+            $this->activity($elder,'appointment_saved',['label'=>$specialty,'created'=>$method==='POST']); return ['id'=>$id,'message'=>'Consulta salva.'];
         });
     }
     private function contacts(string $method,int $elder,int $id,array $data): array {
         if ($method==='GET') return ['items'=>$id?[$this->item('contacts',$id,$elder)]:$this->query('SELECT * FROM contacts WHERE elder_id=? ORDER BY is_primary DESC,id',[$elder])->fetchAll()];
         if ($id) $this->item('contacts',$id,$elder);
-        if ($method==='DELETE'&&$id) { $this->query('DELETE FROM contacts WHERE id=?',[$id]); $this->activity($elder,'contact_deleted'); return ['message'=>'Contato excluído. Se era principal, escolha outro contato para SOS.']; }
+        if ($method==='DELETE'&&$id) {
+            return $this->transaction(function() use($elder,$id) {
+                $this->query('SELECT id FROM users WHERE id=? FOR UPDATE',[$elder]);
+                $previous=$this->item('contacts',$id,$elder);
+                $this->query('DELETE FROM contacts WHERE id=?',[$id]);
+                $details=['label'=>$previous['name']];
+                if ((int)$previous['is_primary']) $details['primary']=false;
+                $this->activity($elder,'contact_deleted',$details);
+                return ['message'=>'Contato excluído. Se era principal, escolha outro contato para SOS.'];
+            });
+        }
         if (!(($method==='POST'&&!$id)||($method==='PATCH'&&$id))) $this->fail(405,'Método não permitido.');
         $name=$this->text($data,'name'); $phone=$this->phone($data); $rel=$this->text($data,'relationship',60);
         if (isset($data['is_primary'])&&!is_bool($data['is_primary'])) $this->fail(422,'Contato principal deve ser verdadeiro ou falso.');
         $primary=($data['is_primary']??false)?1:0;
         return $this->transaction(function() use($elder,$id,$name,$phone,$rel,$primary,$method) {
             $this->query('SELECT id FROM users WHERE id=? FOR UPDATE',[$elder]);
+            $previous=$id ? $this->item('contacts',$id,$elder) : null;
             if ($primary) $this->query('UPDATE contacts SET is_primary=0 WHERE elder_id=?',[$elder]);
             if ($id) $this->query('UPDATE contacts SET name=?,phone=?,relationship=?,is_primary=? WHERE id=?',[$name,$phone,$rel,$primary,$id]);
             else { $this->query('INSERT INTO contacts(elder_id,name,phone,relationship,is_primary) VALUES(?,?,?,?,?)',[$elder,$name,$phone,$rel,$primary]); $id=(int)$this->db->lastInsertId(); }
-            $this->activity($elder,'contact_saved'); if($method==='POST') http_response_code(201); return ['id'=>$id,'message'=>'Contato salvo.'];
+            $details=['label'=>$name,'created'=>$method==='POST'];
+            if ((int)($previous['is_primary']??0)!==$primary) $details['primary']=(bool)$primary;
+            $this->activity($elder,'contact_saved',$details); if($method==='POST') http_response_code(201); return ['id'=>$id,'message'=>'Contato salvo.'];
         });
     }
     private function pains(string $method,int $elder,int $id,array $data,bool $seen): array {
@@ -444,7 +495,11 @@ final class Api {
             return ['message'=>$status==='accepted'?'Você assumiu o acompanhamento.':'Alerta concluído.'];
         }
         if ($resource==='assistant') {
-            if ($method==='GET') return ['items'=>array_reverse($this->query('SELECT * FROM assistant_messages WHERE elder_id=? ORDER BY id DESC LIMIT 30',[$elder])->fetchAll()),'ai_available'=>AssistantIntent::available(),'ai_provider'=>AssistantIntent::provider()];
+            $author=(int)$this->user['id'];
+            if ($method==='GET') return ['items'=>array_reverse($this->query(
+                'SELECT id,content,reply,created_at FROM assistant_messages WHERE elder_id=? AND author_id=? ORDER BY id DESC LIMIT 30',
+                [$elder,$author],
+            )->fetchAll()),'ai_available'=>AssistantIntent::available(),'ai_provider'=>AssistantIntent::provider()];
             if ($method!=='POST') $this->fail(405,'Método não permitido.');
             $message=$this->text($data,'message',500);
             if (!$this->withinRate('assistant-chat:'.$this->user['id'],240,60)) {
@@ -501,7 +556,7 @@ final class Api {
             } elseif ($intent==='clock') $reply='Agora são '.date('H:i').' de '.date('d/m/Y').', no horário de São Paulo.';
             elseif ($intent==='greeting') $reply=$aiAnswer['reply'] ?? 'Olá! '.$assistantOptions.' Como posso ajudar?';
             else $reply=$aiAnswer['reply'] ?? 'Estou com dificuldade para responder a perguntas gerais agora. '.$assistantOptions;
-            $this->query('INSERT INTO assistant_messages(elder_id,content,reply) VALUES(?,?,?)',[$elder,$message,$reply]);
+            $this->query('INSERT INTO assistant_messages(elder_id,author_id,content,reply) VALUES(?,?,?,?)',[$elder,$author,$message,$reply]);
             $messageId=(int)$this->db->lastInsertId();
             if($this->user['role']==='elder') $this->activity($elder,'assistant_used');
             return ['id'=>$messageId,'reply'=>$reply,'action'=>$action,'confirmation_doses'=>$confirmationDoses,'date'=>date('Y-m-d'),'mode'=>$urgent?'urgent':($aiAnswer===null?'local':'ai')];

@@ -38,6 +38,7 @@ import {
   restoreToken,
   setExpiredHandler,
   User,
+  type CareChange,
   getServer,
   restoreServer,
   checkServer,
@@ -108,6 +109,7 @@ const elderCareLinks = [
   {label:"Dores",icon:"pain"},
   {label:"Contatos",icon:"contacts"},
   {label:"Vínculos",icon:"link"},
+  {label:"Alterações no cuidado",icon:"history"},
 ];
 const statusLabel: Record<string, string> = {
   taken: "✓ Já tomou",
@@ -747,6 +749,37 @@ function CareRoutineSummary({elder}:{elder:number}) {
 }
 
 const painRegionName=(region:string)=>regions[region]??region;
+const careChangeLabels: Record<CareChange["action"], [string, string?]> = {
+  medication_saved: ["Medicamento salvo", "Medicamento cadastrado"],
+  medication_deactivated: ["Medicamento desativado"],
+  appointment_saved: ["Consulta salva", "Consulta cadastrada"],
+  appointment_cancelled: ["Consulta cancelada"],
+  contact_saved: ["Contato salvo", "Contato cadastrado"],
+  contact_deleted: ["Contato excluído"],
+};
+
+function CareChangesScreen({ elder }: { elder: number }) {
+  const state = useData(`/elders/${elder}/care-changes`);
+  const items: CareChange[] | undefined = state.data?.items;
+  return <>
+    <Text accessibilityRole="header" style={s.title}>Alterações no cuidado</Text>
+    <Text style={s.text}>Veja as últimas 30 alterações feitas por quem cuida de você.</Text>
+    <Loading state={state} refresh={!!state.error} />
+    {items?.length === 0 && <Text style={s.muted}>Nenhuma alteração registrada por um cuidador.</Text>}
+    {items?.map(({ id, action, actor_name, created_at, details }) => {
+      const [label, createdLabel] = careChangeLabels[action];
+      const heading = details?.created ? createdLabel ?? label : label;
+      return <Card key={id}>
+        <Text accessibilityRole="header" style={s.subtitle}>{heading}{details && ` · ${details.label}`}</Text>
+        <Text style={s.text}>{actor_name} · {dateTime(created_at)}</Text>
+        {details?.dosage && <Text style={s.text}>Dosagem alterada de {details.dosage.before} para {details.dosage.after}.</Text>}
+        {details?.primary === true && <Text style={s.text}>Definido como contato principal do SOS.</Text>}
+        {details?.primary === false && <Text style={s.text}>Deixou de ser o contato principal do SOS.</Text>}
+      </Card>;
+    })}
+  </>;
+}
+
 function CareHistoryScreen({elder}:{elder:number}) {
   const dashboard=useData(`/elders/${elder}/dashboard`);
   const appointments=useData(`/elders/${elder}/appointments`);
@@ -1497,7 +1530,7 @@ function Links({
               <Button label="Gerar outro código" tone="light" busy={busy} onPress={generate} />
             </View>
           </> : <>
-            <Text style={s.text}>Compartilhe o código somente com um cuidador de confiança.</Text>
+            <Text style={s.text}>Compartilhe o código só com quem você autoriza a consultar e atualizar seus medicamentos, consultas e contatos.</Text>
             <Button label="Gerar código por 10 minutos" busy={busy} onPress={generate} />
           </>}
         </Card>;
@@ -2274,7 +2307,7 @@ export default function App() {
   useEffect(() => {
     const handler = BackHandler.addEventListener("hardwareBackPress", () => {
       if (
-        ["Medicamentos", "Calendário", "Consultas", "Contatos", "Dores", "Vínculos"].includes(
+        ["Medicamentos", "Calendário", "Consultas", "Contatos", "Dores", "Vínculos", "Alterações no cuidado"].includes(
           tab,
         )
       ) {
@@ -2303,6 +2336,8 @@ export default function App() {
         />
       );
     else if (tab === "Meus dados") screen=<AccountProfile user={user} onSaved={setUser} />;
+    else if (tab === "Alterações no cuidado" && elderLayout)
+      screen = <CareChangesScreen key={elder} elder={elder}/>;
     else if (tab === "Cuidados" && elderLayout)
       screen = <>
         <Text accessibilityRole="header" style={s.title}>Meu cuidado</Text>

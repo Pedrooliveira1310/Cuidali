@@ -1,4 +1,4 @@
-import type { User } from "./api";
+import type { CareChange, User } from "./api";
 import { isoDateTime, todaySP } from "./validation";
 
 type Role = User["role"];
@@ -39,7 +39,8 @@ type DemoState = {
   doses: Dose[];
   alerts: Alert[];
   pains: Pain[];
-  messages: (RecordId & {content: string; reply: string})[];
+  messages: (RecordId & {content: string; reply: string; author?: Role})[];
+  careChanges?: CareChange[];
 };
 
 const profiles: Record<Role, DemoUser> = {
@@ -156,9 +157,19 @@ function dashboard(state: DemoState) {
 type Data = Record<string, unknown>;
 const value = (data: Data,key: string) => String(data[key] ?? "").trim();
 
+function recordCareChange(state: DemoState, action: CareChange["action"], details: CareChange["details"]) {
+  if (state.role !== "caregiver") return;
+  (state.careChanges ??= []).unshift({
+    id: state.nextId++, action, details, actor_name: state.users.caregiver.name, created_at: now(),
+  });
+  state.careChanges.length = Math.min(state.careChanges.length, 30);
+}
+
 function saveMedication(state: DemoState,id: number,method: string,data: Data) {
   if (method==="DELETE") {
-    find(state.medications,id).active=false;
+    const item=find(state.medications,id);
+    if (item.active) recordCareChange(state,"medication_deactivated",{label:item.name});
+    item.active=false;
     return {message:"Medicamento desativado."};
   }
   const item = id ? find(state.medications,id) : undefined;
@@ -168,6 +179,10 @@ function saveMedication(state: DemoState,id: number,method: string,data: Data) {
     start_date:value(data,"start_date"),end_date:value(data,"end_date"),active:true,
     times:times.map(time=>({time,id:item?.times.find(slot=>slot.time===time)?.id ?? state.nextId++})),
   };
+  recordCareChange(state,"medication_saved",{
+    label:record.name,created:!item,
+    ...(item && item.dosage!==record.dosage && {dosage:{before:item.dosage,after:record.dosage}}),
+  });
   if (item) Object.assign(item,record);
   else state.medications.push(record);
   return {message:"Medicamento salvo."};
@@ -175,7 +190,9 @@ function saveMedication(state: DemoState,id: number,method: string,data: Data) {
 
 function saveAppointment(state: DemoState,id: number,method: string,data: Data) {
   if (method==="DELETE") {
-    find(state.appointments,id).cancelled=true;
+    const item=find(state.appointments,id);
+    if (!item.cancelled) recordCareChange(state,"appointment_cancelled",{label:item.specialty});
+    item.cancelled=true;
     return {message:"Consulta cancelada."};
   }
   const local = isoDateTime(value(data,"scheduled_at"));
@@ -187,6 +204,7 @@ function saveAppointment(state: DemoState,id: number,method: string,data: Data) 
     id:item?.id ?? state.nextId++,doctor:value(data,"doctor"),specialty:value(data,"specialty"),
     location:value(data,"location"),scheduled_at:scheduled,cancelled:false,
   };
+  recordCareChange(state,"appointment_saved",{label:record.specialty,created:!item});
   if (item) Object.assign(item,record);
   else state.appointments.push(record);
   return {message:"Consulta salva."};
@@ -194,7 +212,8 @@ function saveAppointment(state: DemoState,id: number,method: string,data: Data) 
 
 function saveContact(state: DemoState,id: number,method: string,data: Data) {
   if (method==="DELETE") {
-    find(state.contacts,id);
+    const item=find(state.contacts,id);
+    recordCareChange(state,"contact_deleted",{label:item.name,...(item.is_primary && {primary:false})});
     state.contacts=state.contacts.filter(item=>item.id!==id);
     return {message:"Contato excluído."};
   }
@@ -203,6 +222,10 @@ function saveContact(state: DemoState,id: number,method: string,data: Data) {
     id:item?.id ?? state.nextId++,name:value(data,"name"),phone:value(data,"phone").replace(/\D/g,""),
     relationship:value(data,"relationship"),is_primary:data.is_primary===true,
   };
+  recordCareChange(state,"contact_saved",{
+    label:record.name,created:!item,
+    ...((item?.is_primary ?? false)!==record.is_primary && {primary:record.is_primary}),
+  });
   if (record.is_primary) state.contacts.forEach(contact=>{contact.is_primary=false;});
   if (item) Object.assign(item,record);
   else state.contacts.push(record);
@@ -240,7 +263,7 @@ function answer(state: DemoState,role: Role,content: string) {
     reply="Abra Dores para ver ou registrar um exemplo.";
   }
   const id=state.nextId++;
-  state.messages.push({id,content,reply});
+  state.messages.push({id,content,reply,author:role});
   return {id,reply,action,confirmation_doses,date:summary.date,mode:"demo"};
 }
 
@@ -285,12 +308,16 @@ function dispatch(state: DemoState,role: Role,path: string,method: string,data: 
     return {elder_id:other.id,message:"Vinculação concluída."};
   }
 
-  const match = /^\/elders\/(-?\d+)\/([a-z]+)(?:\/(\d+))?(\/seen)?$/.exec(path);
+  const match = /^\/elders\/(-?\d+)\/([a-z-]+)(?:\/(\d+))?(\/seen)?$/.exec(path);
   if (!match || Number(match[1])!==state.users.elder.id) throw new DemoRequestError(404,"Opção indisponível na demonstração.");
   if (role==="caregiver" && !state.linked) throw new DemoRequestError(403,"Vincule a pessoa idosa da demonstração.");
   const [, , resource,idPart,seen] = match;
   const id = Number(idPart ?? 0);
   switch (resource) {
+    case "care-changes":
+      if (role!=="elder") throw new DemoRequestError(403,"Alterações disponíveis para a pessoa idosa.");
+      if (method==="GET" && !id && !seen) return {items:state.careChanges ?? []};
+      break;
     case "dashboard": return dashboard(state);
     case "medications": return method==="GET" ? {items:state.medications} : saveMedication(state,id,method,data);
     case "appointments": return method==="GET" ? {items:state.appointments} : saveAppointment(state,id,method,data);
@@ -363,7 +390,7 @@ function dispatch(state: DemoState,role: Role,path: string,method: string,data: 
       }
       break;
     case "assistant":
-      if (method==="GET") return {items:state.messages.slice(-30)};
+      if (method==="GET") return {items:state.messages.filter(turn=>turn.author===role).slice(-30)};
       if (method==="POST") return answer(state,role,value(data,"message"));
   }
   throw new DemoRequestError(405,"Essa ação está indisponível na demonstração.");

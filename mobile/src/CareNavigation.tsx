@@ -31,7 +31,7 @@ const account: Entry[] = [
   { screen: "Vínculos", label: "Vínculos", icon: "link" },
   { screen: "Meus dados", label: "Meus dados", icon: "person" },
 ];
-const careScreens = [...routine, ...account].map(item => item.screen).concat("Calendário");
+const careScreens = [...routine, ...account].map(item => item.screen).concat("Calendário", "Alterações no cuidado");
 const navy = "#123449";
 const pale = "#D0E3F8";
 const accent = "#8CE1D1";

@@ -73,6 +73,38 @@ test("@uso-publico rotina, aviso de bem-estar e confirmação pelo assistente", 
   await expect(page.getByRole("heading", { name: "Consultas", exact: true })).toBeVisible();
 });
 
+test("@uso-publico pessoa idosa vê alterações do cuidador e mantém conversa privada", async ({ demo: page }) => {
+  await start(page);
+  await tab(page, "Assistente").click();
+  await field(page, "Mensagem para o assistente").fill("Pergunta particular da Maria");
+  await button(page, "Enviar").click();
+  await expect(text(page, "Pergunta particular da Maria")).toBeVisible();
+  await button(page, "Fechar assistente").click();
+  await tab(page, "Idoso").click();
+  await button(page, "Ver como cuidador").click();
+  await tab(page, "Assistente").click();
+  await expect(text(page, "Pergunta particular da Maria")).toHaveCount(0);
+  await field(page, "Mensagem para o assistente").fill("Pergunta particular da Ana");
+  await button(page, "Enviar").click();
+  await expect(text(page, "Pergunta particular da Ana")).toBeVisible();
+  await button(page, "Fechar assistente").click();
+  await tab(page, "Cuidados").click();
+  await button(page, "Medicamentos").click();
+  await page.getByTestId("care-record").filter({hasText:"Losartana"})
+    .getByRole("button",{name:"Editar",exact:true}).click();
+  await field(page, "Dosagem").fill("Dose de demonstração");
+  await button(page, "Salvar").click();
+  await expect(text(page, "Medicamento salvo.")).toBeVisible();
+  await button(page, "Ver como pessoa idosa").click();
+  await elderCare(page, "Alterações no cuidado");
+  await expect(text(page, "Medicamento salvo · Losartana")).toBeVisible();
+  await expect(text(page, /Ana Silva ·/)).toBeVisible();
+  await expect(text(page, /Dosagem alterada de 50 mg para Dose de demonstração/)).toBeVisible();
+  await tab(page, "Assistente").click();
+  await expect(text(page, "Pergunta particular da Maria")).toBeVisible();
+  await expect(text(page, "Pergunta particular da Ana")).toHaveCount(0);
+});
+
 test("@uso-publico medicamento com dois horários, edição e cancelamento da desativação", async ({ demo: page }) => {
   await start(page);
   await elderCare(page, "Medicamentos");

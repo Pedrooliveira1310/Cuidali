@@ -10,6 +10,19 @@ export type User = {
   role: "elder" | "caregiver";
   sex?: "male" | "female" | null;
 };
+export type CareChange = {
+  id: number;
+  action: "medication_saved" | "medication_deactivated" | "appointment_saved" |
+    "appointment_cancelled" | "contact_saved" | "contact_deleted";
+  actor_name: string;
+  created_at: string;
+  details: {
+    label: string;
+    created?: boolean;
+    dosage?: { before: string; after: string };
+    primary?: boolean;
+  } | null;
+};
 export class ApiError extends Error {
   constructor(
     public status: number,

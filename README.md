@@ -14,7 +14,7 @@
 
 ## Sobre o projeto
 
-O Cuidali é um Trabalho de Conclusão de Curso da equipe Kannali. A pessoa idosa pode organizar a própria rotina e escolher quem a acompanha. Com um vínculo criado por código temporário, cuidadores autorizados podem consultar os registros compartilhados, acompanhar as doses do dia e responder a pedidos de ajuda.
+O Cuidali é um Trabalho de Conclusão de Curso da equipe Kannali. A pessoa idosa pode organizar a própria rotina e escolher quem a acompanha. Com um vínculo criado por código temporário, cuidadores autorizados podem consultar e atualizar medicamentos, consultas e contatos de emergência, acompanhar as doses do dia e responder a pedidos de ajuda. O acesso vale enquanto o vínculo estiver ativo.
 
 ## Demonstração em 90 segundos
 
@@ -30,10 +30,11 @@ Abra o [site publicado](https://cuidali-production.up.railway.app/) e use a seç
 | --- | --- |
 | Medicamentos e consultas | Cadastre medicamentos com vários horários, confirme doses e acompanhe os compromissos no calendário. |
 | Vínculos e contatos | Compartilhe a rotina com cuidadores autorizados e escolha um contato principal para pedidos de ajuda. |
+| Alterações no cuidado | A pessoa idosa pode conferir as mudanças recentes feitas por cuidadores, com identificação e horário. |
 | Registro de dor | Marque a região do corpo, indique a intensidade e inclua observações. O cuidador vinculado pode consultar o histórico e registrar que viu o relato. |
 | Pedidos de ajuda | A pessoa idosa acompanha o pedido pelo próprio painel. O cuidador pode assumir e concluir o atendimento. Também há um atalho para o discador. |
 | Acessibilidade | Preferências de leitura e exibição ficam separadas por perfil. Os registros se adaptam a telas menores. |
-| Assistente | Consulte informações da rotina por texto ou voz. A confirmação de uma dose exige uma ação explícita. |
+| Assistente | Consulte informações da rotina por texto ou voz. A confirmação de uma dose exige uma ação explícita. O histórico de conversas é individual. |
 
 ## Como o projeto está organizado
 

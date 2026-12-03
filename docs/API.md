@@ -18,23 +18,28 @@ Datas de calendário e de doses: `YYYY-MM-DD`, fuso America/Sao_Paulo. Horários
 | POST /links/redeem | code; retorna elder_id, message | Cuidador; consumo atômico |
 | GET /elders/{e}/dashboard | elder, date, timezone, last_activity, doses, appointments, dose_history | Idoso próprio / cuidador vinculado |
 | GET /elders/{e}/medications[/{id}] | items; inclui times: [{id,time}] | Idoso próprio / cuidador vinculado |
-| POST /elders/{e}/medications | name, dosage, start_date, end_date, times: ["08:00","20:00"] | Cuidador vinculado |
-| PATCH /elders/{e}/medications/{id} | Mesmos campos completos | Cuidador vinculado |
-| DELETE /elders/{e}/medications/{id} | Desativa; preserva horários e confirmações | Cuidador vinculado |
+| POST /elders/{e}/medications | name, dosage, start_date, end_date, times: ["08:00","20:00"] | Idoso próprio / cuidador vinculado |
+| PATCH /elders/{e}/medications/{id} | Mesmos campos completos | Idoso próprio / cuidador vinculado |
+| DELETE /elders/{e}/medications/{id} | Desativa; preserva horários e confirmações | Idoso próprio / cuidador vinculado |
 | POST /elders/{e}/doses/{timeId} | date, status: taken ou pending; retorna dose | Somente idoso próprio, data de hoje |
 | GET /elders/{e}/appointments[/{id}] | items; inclui canceladas | Idoso próprio / cuidador vinculado |
-| POST /elders/{e}/appointments | doctor, specialty, scheduled_at, location | Cuidador vinculado |
-| PATCH /elders/{e}/appointments/{id} | Mesmos campos completos | Cuidador vinculado |
-| DELETE /elders/{e}/appointments/{id} | Cancela; não apaga | Cuidador vinculado |
+| POST /elders/{e}/appointments | doctor, specialty, scheduled_at, location | Idoso próprio / cuidador vinculado |
+| PATCH /elders/{e}/appointments/{id} | Mesmos campos completos | Idoso próprio / cuidador vinculado |
+| DELETE /elders/{e}/appointments/{id} | Cancela; preserva o registro | Idoso próprio / cuidador vinculado |
 | GET /elders/{e}/contacts[/{id}] | items | Idoso próprio / cuidador vinculado |
 | POST /elders/{e}/contacts | name, phone, relationship, is_primary: boolean | Idoso próprio / cuidador vinculado |
 | PATCH /elders/{e}/contacts/{id} | Mesmos campos completos | Idoso próprio / cuidador vinculado |
 | DELETE /elders/{e}/contacts/{id} | Exclusão física | Idoso próprio / cuidador vinculado |
+| GET /elders/{e}/care-changes | Até 30 alterações recentes de cuidadores, com nome, horário e detalhes disponíveis | Somente idoso próprio |
+| GET /elders/{e}/assistant | Até 30 mensagens do próprio autor no acompanhamento em questão | Idoso próprio / cuidador vinculado |
+| POST /elders/{e}/assistant | message; salva a mensagem para a conta autenticada | Idoso próprio / cuidador vinculado |
 | GET /elders/{e}/pains[/{id}] | items com views: caregiver_id, name, viewed_at | Idoso próprio / cuidador vinculado |
 | POST /elders/{e}/pains | view, region, type, intensity, onset, notes | Somente idoso próprio |
 | POST /elders/{e}/pains/{id}/seen | Visualização por cuidador, idempotente | Cuidador vinculado |
 
 Todas as rotas aninhadas validam o vínculo/identidade **antes** de procurar registros e restringem os IDs ao idoso da URL. Enviar elder_id, user_id ou role extras no corpo não concede acesso. Não há autorização apenas por nome/telefone.
+
+Mensagens antigas do Assistente sem autoria registrada ficam fora do histórico de todas as contas. O vínculo dá acesso aos registros de cuidado compartilhados, enquanto cada conversa é consultada somente pela conta que a iniciou.
 
 ## Exemplos
 
