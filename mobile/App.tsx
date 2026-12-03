@@ -11,6 +11,11 @@ import {AccountProfile,PasswordRecovery,LegalLink} from "./src/AccountScreens";
 import {Welcome} from "./src/Welcome";
 import {ElderCalendar} from "./src/Calendar";
 import {ActionFeedback, FeedbackNotice, type Feedback} from "./src/ActionFeedback";
+import {
+  claimBrowserNotifications,
+  ownsBrowserNotifications,
+  releaseBrowserNotifications,
+} from "./src/BrowserSession";
 import React, { useEffect, useEffectEvent, useState, useCallback, useRef, useContext } from "react";
 import {
   AppState,
@@ -264,7 +269,7 @@ function Auth({onLogin,onScreenChange,wide}:{
   const showDemo = Platform.OS === "web" && !window.CuidaliNative;
   useEffect(()=>{onScreenChange();},[stage,recovery]);
   async function signIn(credentials: {phone: string; password: string} | {email: string; password: string}) {
-    const result = await api<{token: string; user: User}>("/auth/login", "POST", credentials);
+    const result = await api<{token?: string; user: User}>("/auth/login", "POST", credentials);
     await saveToken(result.token);
     onLogin(result.user);
   }
@@ -1938,6 +1943,10 @@ function Assistant({elder,caregiver,navigate,onClose,onDoseRecorded,recentQuesti
     </>}
   </View>;
 }
+function registerBrowserPush(token: string) {
+  return claimBrowserNotifications(() => api("/push-tokens", "POST", { token, platform: "web" }));
+}
+
 function CaregiverNotices({onOpenAlerts}:{onOpenAlerts:()=>void}) {
   const [feedback,setFeedback]=useState("");
   const [busy,setBusy]=useState(false);
@@ -1956,7 +1965,7 @@ function CaregiverNotices({onOpenAlerts}:{onOpenAlerts:()=>void}) {
     setBusy(true);
     setFeedback("");
     try {
-      const result=await push.activate(token=>api("/push-tokens","POST",{token,platform:"web"}));
+      const result=await push.activate(registerBrowserPush);
       setFeedback(result);
     } catch (error) {
       setFeedback((error as Error).message);
@@ -2206,7 +2215,13 @@ export default function App() {
   },[assistantOpen,closeAssistant]);
   useEffect(()=>{
     if(!user||demo||Platform.OS!=='web'||window.CuidaliNative)return;
-    const restore=()=>window.CuidaliWebPush?.restore(token=>api('/push-tokens','POST',{token,platform:'web'})).catch(()=>{});
+    const restore=()=> {
+      if (ownsBrowserNotifications())
+        window.CuidaliWebPush?.restore(token => {
+          if (!ownsBrowserNotifications()) return Promise.reject(new Error("Os avisos estão ativos em outra sessão."));
+          return api("/push-tokens", "POST", { token, platform: "web" });
+        }).catch(()=>{});
+    };
     restore();window.addEventListener('cuidali-push-ready',restore);return()=>window.removeEventListener('cuidali-push-ready',restore);
   },[user?.id,demo]);
   async function logout() {
@@ -2221,7 +2236,10 @@ export default function App() {
     }
     setLogoutBusy(true);
     const generation = ++sessionGeneration.current;
-    if(Platform.OS==='web'&&!window.CuidaliNative)window.CuidaliWebPush?.disable(token=>api('/push-tokens','DELETE',{token})).catch(()=>{});
+    if (Platform.OS === "web" && !window.CuidaliNative && ownsBrowserNotifications()) {
+      releaseBrowserNotifications();
+      window.CuidaliWebPush?.disable(token=>api('/push-tokens','DELETE',{token})).catch(()=>{});
+    }
     const revocation = api("/auth/logout", "POST").then(
       () => true,
       () => false,
@@ -2312,7 +2330,7 @@ export default function App() {
         <Button label="Ativar avisos neste navegador" onPress={async () => {
           try {
             if (!window.CuidaliWebPush) throw new Error("Avisos indisponíveis. Tente novamente.");
-            setSessionMessage(await window.CuidaliWebPush.activate(token => api("/push-tokens","POST",{token,platform:"web"})));
+            setSessionMessage(await window.CuidaliWebPush.activate(registerBrowserPush));
           } catch(error) {setSessionMessage((error as Error).message);}
         }} /> : <Text style={s.text}>Avisos indisponíveis nesta sessão.</Text>}
       </>;

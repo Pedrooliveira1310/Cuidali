@@ -237,7 +237,7 @@ test("@uso-publico navegação em janela estreita e demonstração aberta durant
   await expect(page.getByRole("radio", { name: "Muito grande", exact: true })).toBeChecked();
 });
 
-base("@uso-local duas pessoas criam contas pela interface, vinculam e voltam com e-mail", async ({ page, browser, baseURL }) => {
+base("@uso-local pessoa idosa e cuidador usam contas diferentes em abas do mesmo navegador", async ({ page, context, baseURL }) => {
   base.skip(!baseURL || !["localhost", "127.0.0.1"].includes(new URL(baseURL).hostname),
     "Este fluxo grava contas fictícias e só roda na instalação local.");
   const suffix = String(Date.now()).slice(-8);
@@ -282,9 +282,9 @@ base("@uso-local duas pessoas criam contas pela interface, vinculam e voltam com
   await button(page, "Gerar código por 10 minutos").click();
   const code = await text(page, /^[A-F0-9]{12}$/).innerText();
 
-  const caregiverContext = await browser.newContext({ baseURL, viewport: { width: 1280, height: 900 } });
+  const caregiver = await context.newPage();
   try {
-    const caregiver = await caregiverContext.newPage();
+    await caregiver.setViewportSize({ width: 1280, height: 900 });
     await register(caregiver, true);
     await loginByEmail(caregiver, caregiverEmail);
     await field(caregiver, "Código de vinculação").fill(code);
@@ -296,12 +296,24 @@ base("@uso-local duas pessoas criam contas pela interface, vinculam e voltam com
     await caregiver.reload();
     await button(caregiver, "Acompanhar esta pessoa").click();
     await expect(caregiver.getByRole("heading", { name: "Acompanhamento de hoje" })).toBeVisible();
+    await page.reload();
+    await expect(button(page, "✓ Aviso enviado")).toBeDisabled();
     await tab(page, "Idoso").click();
     await confirm(page, "Sair da conta");
+    await caregiver.reload();
+    await expect(button(caregiver, "Acompanhar esta pessoa")).toBeVisible();
     await button(page, "Já tenho conta · Entrar").click();
     await loginByEmail(page, elderEmail);
     await expect(button(page, "✓ Aviso enviado")).toBeDisabled();
+    const loggedOut = caregiver.waitForResponse(response =>
+      new URL(response.url()).pathname === "/auth/logout" && response.request().method() === "POST");
+    await confirm(caregiver, "Sair da conta");
+    expect((await loggedOut).ok()).toBeTruthy();
+    await caregiver.reload();
+    await expect(button(caregiver, "Já tenho conta · Entrar")).toBeVisible();
+    await page.reload();
+    await expect(button(page, "✓ Aviso enviado")).toBeDisabled();
   } finally {
-    await caregiverContext.close();
+    await caregiver.close();
   }
 });

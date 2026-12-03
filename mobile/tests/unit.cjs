@@ -93,6 +93,8 @@ function client(fetch, storage = {}) {
             ? moduleFor("src/demo.ts", {
                 require: (dependency) => dependency === "./validation" ? validation : require(dependency),
               })
+          : name === "./BrowserSession"
+            ? moduleFor("src/BrowserSession.ts")
           : require(name),
   });
 }

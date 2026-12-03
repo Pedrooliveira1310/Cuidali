@@ -2,6 +2,7 @@ import { Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { normalizeServer } from "./server";
 import { browserDemoRequest, DemoRequestError, isBrowserDemo } from "./demo";
+import { browserSessionId, forgetBrowserSession, restoreBrowserSession } from "./BrowserSession";
 export type User = {
   id: number;
   name: string;
@@ -50,6 +51,8 @@ export async function saveServer(value: string) {
 }
 let token: string | null = null;
 let usingCookie = false;
+let sessionRevision = 0;
+const isBrowser = () => Platform.OS === "web" && typeof window !== "undefined" && !window.CuidaliNative;
 let storageQueue: Promise<void> = Promise.resolve();
 const deniedListeners = new Set<(path: string, status: number) => void>();
 export function onAccessDenied(
@@ -66,15 +69,24 @@ export function setExpiredHandler(handler: () => void) {
 }
 export async function restoreToken() {
   if (Platform.OS === "web" && isBrowserDemo()) return "demo";
+  if (isBrowser()) {
+    usingCookie = await restoreBrowserSession();
+    return usingCookie ? "cookie" : null;
+  }
   token =
     Platform.OS === "web"
       ? (window.CuidaliNative?.restoreSession() || null)
       : await SecureStore.getItemAsync("cuidali.session");
-  usingCookie = Platform.OS === "web" && typeof window !== "undefined" && !window.CuidaliNative;
-  return token || (usingCookie ? "cookie" : null);
+  return token;
 }
-export async function saveToken(value: string | null) {
-  token = value;
+export async function saveToken(value: string | null | undefined) {
+  sessionRevision++;
+  if (isBrowser()) {
+    usingCookie = value !== null;
+    if (!usingCookie) forgetBrowserSession();
+    return;
+  }
+  token = value ?? null;
   usingCookie = false;
   if (Platform.OS === "web" && typeof window !== "undefined" && window.CuidaliNative) window.CuidaliNative.configureSession(value || "");
   if (Platform.OS !== "web") {
@@ -106,15 +118,20 @@ export async function api<T = any>(
       "Não foi possível conectar ao Cuidali. Tente novamente em instantes.",
     );
   const requestToken = /^\/auth\/(login|register)$/.test(path) ? null : token;
-  const cookieRequest = usingCookie;
+  const openingSession = path === "/auth/login";
+  const cookieRequest = usingCookie && !openingSession;
+  const requestRevision = sessionRevision;
+  const sessionId = isBrowser() && (openingSession || cookieRequest) ? await browserSessionId() : null;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15000);
   try {
     const response = await fetch(`${base}${path}`, {
       method,
       signal: controller.signal,
+      ...(isBrowser() && !sessionId ? { credentials: "omit" as const } : {}),
       headers: {
         "Content-Type": "application/json",
+        ...(sessionId ? { "X-Cuidali-Session": sessionId } : {}),
         ...(requestToken ? { Authorization: `Bearer ${requestToken}` } : {}),
       },
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
@@ -123,6 +140,7 @@ export async function api<T = any>(
       !response.ok &&
       !isBrowserDemo() &&
       (requestToken || cookieRequest) &&
+      sessionRevision === requestRevision &&
       token === requestToken &&
       [401, 403, 404].includes(response.status)
     ) {

@@ -23,21 +23,24 @@ $allowed = array_filter(array_map('trim',explode(',',getenv('CORS_ORIGINS') ?: '
 if ($origin && in_array($origin,$allowed,true)) {
     header('Access-Control-Allow-Origin: '.$origin);
     header('Vary: Origin');
-    header('Access-Control-Allow-Headers: Content-Type, Authorization');
+    header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Cuidali-Session');
     header('Access-Control-Allow-Methods: GET, POST, PATCH, DELETE, OPTIONS');
 }
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(204); exit; }
 try {
     $requestHeaders=function_exists('getallheaders')?array_change_key_case(getallheaders(),CASE_LOWER):[];
     $authorization=$_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? $requestHeaders['authorization'] ?? '';
-    if ($authorization==='' && isset($_COOKIE['cuidali_session']) && !in_array($requestPath,['/auth/login','/auth/register'],true)) {
+    $scope=$requestHeaders['x-cuidali-session'] ?? $_SERVER['HTTP_X_CUIDALI_SESSION'] ?? null;
+    if ($scope!==null && !preg_match('/^[a-f0-9]{32}$/D',$scope)) throw new ApiError(400,'Identificador de sessão inválido.');
+    $sessionCookie=$scope===null ? 'cuidali_session' : 'cuidali_session_'.$scope;
+    if ($authorization==='' && isset($_COOKIE[$sessionCookie]) && !in_array($requestPath,['/auth/login','/auth/register'],true)) {
         if (!in_array($_SERVER['REQUEST_METHOD'],['GET','OPTIONS'],true)) {
             $originHost=parse_url($_SERVER['HTTP_ORIGIN']??'',PHP_URL_HOST);
             $originPort=parse_url($_SERVER['HTTP_ORIGIN']??'',PHP_URL_PORT);
             $originAuthority=$originHost.($originPort?':'.$originPort:'');
             if($originAuthority!==($_SERVER['HTTP_HOST']??''))throw new ApiError(403,'Origem não permitida.');
         }
-        $authorization='Bearer '.$_COOKIE['cuidali_session'];
+        $authorization='Bearer '.$_COOKIE[$sessionCookie];
     }
     $raw = file_get_contents('php://input');
     if (strlen($raw)>16384) throw new ApiError(413,'Requisição muito grande.');
@@ -51,8 +54,12 @@ try {
     $api = new Api(database());
     $response = $api->dispatch($_SERVER['REQUEST_METHOD'], parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH), $input, $authorization, $_SERVER['REMOTE_ADDR'] ?? 'local');
     $secure=getenv('COOKIE_SECURE')==='true'||(!empty($_SERVER['HTTPS'])&&$_SERVER['HTTPS']!=='off');
-    if($requestPath==='/auth/login'&&isset($response['token'])) setcookie('cuidali_session',$response['token'],['expires'=>time()+$response['expires_in_seconds'],'path'=>'/','secure'=>$secure,'httponly'=>true,'samesite'=>'Strict']);
-    if($requestPath==='/auth/logout')setcookie('cuidali_session','',['expires'=>1,'path'=>'/','secure'=>$secure,'httponly'=>true,'samesite'=>'Strict']);
+    $cookieOptions=['path'=>'/','secure'=>$secure,'httponly'=>true,'samesite'=>'Strict'];
+    if($requestPath==='/auth/login'&&isset($response['token'])) {
+        setcookie($sessionCookie,$response['token'],['expires'=>time()+$response['expires_in_seconds']]+$cookieOptions);
+        if ($scope!==null) unset($response['token']);
+    }
+    if($requestPath==='/auth/logout')setcookie($sessionCookie,'',['expires'=>1]+$cookieOptions);
     echo json_encode($response,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
 } catch (JsonException $e) {
     http_response_code(400); echo json_encode(['error'=>'JSON inválido.']);
