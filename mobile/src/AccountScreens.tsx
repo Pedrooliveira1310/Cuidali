@@ -1,20 +1,25 @@
-import {Text,appearanceColor,useAppearance} from "./Appearance";
+import {Pressable,Text,appearanceColor,useAppearance} from "./Appearance";
 import React,{useState,useEffect} from 'react';
 import {Platform,Linking} from 'react-native';
 import {api,getServer,User} from './api';
 import {isBrowserDemo} from './demo';
 import {BackButton,Button,Form,colors,sexField,styles as s} from './ui';
+import {AppIcon} from './Visual';
 
-export function LegalLink({kind}:{kind:'terms'|'privacy'}) {
+export function LegalLink({kind,withIcon=false}:{kind:'terms'|'privacy';withIcon?:boolean}) {
  const appearance=useAppearance();
  const label=kind==='terms'?'Termos de Uso':'Política de Privacidade';
  const path=kind==='terms'?'/termos-de-uso.html':'/privacidade.html';
  const href=(getServer()||'https://cuidali-production.up.railway.app')+path;
+ const icon=withIcon ? <AppIcon name={kind==='terms'?'document':'shield'} size={20}/> : null;
  if(Platform.OS==='web') return <a href={href} target="_blank" rel="noopener noreferrer"
    style={{color:appearanceColor(colors.blue,"ink",appearance) as string,fontSize:Math.round(18*appearance.factor),
-     lineHeight:1.35,fontWeight:appearance.bold?700:400,paddingBlock:appearance.targets?15:10}}>{label}</a>;
- return <Text accessibilityRole="link" onPress={()=>{void Linking.openURL(href);}}
-   style={{color:colors.blue,fontSize:18,lineHeight:24,textDecorationLine:'underline',paddingVertical:10}}>{label}</Text>;
+     lineHeight:1.35,fontWeight:appearance.bold?700:400,paddingBlock:appearance.targets?15:10,
+     display:withIcon?'inline-flex':undefined,alignItems:'center',gap:6}}>{icon}{label}</a>;
+ return <Pressable accessibilityRole="link" accessibilityLabel={label} onPress={()=>{void Linking.openURL(href);}}
+   style={{flexDirection:'row',alignItems:'center',gap:6,paddingVertical:10}}>{icon}
+   <Text style={{color:colors.blue,fontSize:18,lineHeight:24,textDecorationLine:'underline'}}>{label}</Text>
+ </Pressable>;
 }
 
 export function AccountProfile({user,onSaved}:{user:User;onSaved:(user:User)=>void}){

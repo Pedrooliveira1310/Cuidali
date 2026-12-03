@@ -109,6 +109,7 @@ export function Button({
   label,
   onPress,
   icon,
+  align = "center",
   busy = false,
   disabled = false,
   tone = "blue",
@@ -116,6 +117,7 @@ export function Button({
   label: string;
   onPress: () => void;
   icon?: React.ReactElement;
+  align?: "center" | "start";
   busy?: boolean;
   disabled?: boolean;
   tone?: "blue" | "red" | "light";
@@ -136,6 +138,7 @@ export function Button({
         styles.button,
         compact && {minHeight:44,paddingHorizontal:12,paddingVertical:8},
         icon && {minHeight:56,flexDirection:"row",gap:8},
+        align === "start" && {justifyContent:"flex-start",flexGrow:1,paddingHorizontal:8,gap:6},
         {
           backgroundColor: pressed || hovered ? palette.active : palette.rest,
           opacity: busy || disabled ? 0.6 : 1,
@@ -151,7 +154,8 @@ export function Button({
             style={[
               styles.buttonText,
               tone === "light" && { color: colors.dark },
-              icon && {flexShrink:1},
+              icon && {flexShrink:1,minWidth:0},
+                align === "start" && {textAlign:"left"},
             ]}
           >
             {label}

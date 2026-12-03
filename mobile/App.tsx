@@ -2343,17 +2343,17 @@ export default function App() {
         <Text accessibilityRole="header" style={s.title}>Meu cuidado</Text>
         <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>
           {elderCareLinks.map(({label,icon}) =>
-            <View key={label} style={{flexGrow:1,flexBasis:appearance.size==="normal" ? 136 : "100%"}}>
-              <Button label={label} tone="light" icon={<AppIcon name={icon} size={22}/>} onPress={()=>setTab(label)}/>
+              <View key={label} style={{flexGrow:1,flexBasis:appearance.size==="normal" ? 164 : "100%"}}>
+                <Button label={label} tone="light" align="start" icon={<AppIcon name={icon} size={22}/>} onPress={()=>setTab(label)}/>
             </View>)}
         </View>
         <View style={{gap:8,paddingTop:4}}>
           <Text accessibilityRole="header" style={s.subtitle}>{demo?"Demonstração":"Minha conta"}</Text>
-          {demo && <Button label="Ver como cuidador" tone="light" onPress={()=>loggedIn(switchDemoProfile())} />}
-          <Button label="Meus dados" tone="light" onPress={()=>setTab("Meus dados")} />
-          {!demo && <Button label="Avisos neste dispositivo" tone="light" onPress={()=>setTab("Avisos")} />}
-          <View style={s.row}><LegalLink kind="terms" /><LegalLink kind="privacy" /></View>
-          <Button label={exitLabel} tone="red" busy={logoutBusy} onPress={confirmLogout} />
+          {demo && <Button label="Ver como cuidador" tone="light" align="start" icon={<AppIcon name="switchUser" size={24}/>} onPress={()=>loggedIn(switchDemoProfile())} />}
+          <Button label="Meus dados" tone="light" align="start" icon={<AppIcon name="person" size={24}/>} onPress={()=>setTab("Meus dados")} />
+          {!demo && <Button label="Avisos neste dispositivo" tone="light" align="start" icon={<AppIcon name="bell" size={24}/>} onPress={()=>setTab("Avisos")} />}
+          <View style={s.row}><LegalLink kind="terms" withIcon /><LegalLink kind="privacy" withIcon /></View>
+          <Button label={exitLabel} tone="red" align="start" icon={<AppIcon name="logout" size={24} color="#FFF"/>} busy={logoutBusy} onPress={confirmLogout} />
         </View>
       </>;
     else if (tab === "Avisos" && elderLayout) screen = <>
@@ -2382,11 +2382,12 @@ export default function App() {
           <MenuRow label="Vínculos" subtitle={caregiver?"Pessoas que você acompanha":"Quem compartilha o cuidado com você"} icon="link" onPress={()=>setTab('Vínculos')}/>
           <Text style={[s.subtitle,{marginTop:12}]}>Sua conta</Text>
           <MenuRow label="Meus dados" subtitle="Perfil, e-mail e entrada com biometria" icon="person" onPress={()=>setTab('Meus dados')}/>
-          <View style={{flexDirection:'row',flexWrap:'wrap',gap:12}}><LegalLink kind="terms" /><LegalLink kind="privacy" /></View>
+          <View style={{flexDirection:'row',flexWrap:'wrap',gap:12}}><LegalLink kind="terms" withIcon /><LegalLink kind="privacy" withIcon /></View>
           {!demo && caregiver && <CaregiverNotices onOpenAlerts={()=>setTab("Alertas")}/>}
           {!desktop && !demo && <Button
             label="Sair da conta"
             tone="red"
+            icon={<AppIcon name="logout" size={24} color="#FFF"/>}
             onPress={confirmLogout}
             busy={logoutBusy}
           />}

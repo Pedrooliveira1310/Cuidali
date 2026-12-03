@@ -19,7 +19,9 @@ const paths:Record<string,string>={
  person:'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a8 8 0 0 1 16 0v2',
  pills:'m8 4-5 5a6 6 0 0 0 8 8l5-5a6 6 0 0 0-8-8Zm-3 3 8 8',
  calendar:'M4 5h16v16H4ZM4 10h16M8 2v6m8-6v6M8 14h2m4 0h2m-8 3h2',
- contacts:'M8 4H4v16h16v-4M12 4h8v8M20 4 10 14',
+ contacts:'M6 3h14v18H6zM3 7h3m-3 5h3m-3 5h3m4 0v-1a3 3 0 0 1 6 0v1m-1-8a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
+ document:'M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6',
+ switchUser:'M3 7h15m-4-4 4 4-4 4M21 17H6m4-4-4 4 4 4',
  link:'m9 15 6-6M7 14l-2 2a4 4 0 0 0 6 6l4-4a4 4 0 0 0 0-6M17 10l2-2a4 4 0 0 0-6-6L9 6a4 4 0 0 0 0 6',
  check:'m5 12 4 4L19 6',
  chevron:'m9 5 7 7-7 7',
@@ -42,8 +44,13 @@ export function AppIcon({name,size=26,color=colors.blue}:{name:string;size?:numb
    source={name==='elder'?require('../assets/prototype/elder.png'):require('../assets/brand/icone-dor.png')}
    style={{width:size,height:size,tintColor:color,flexShrink:0}} resizeMode="contain"/>;
  if(Platform.OS==='web')return React.createElement('svg',{width:size,height:size,viewBox:'0 0 24 24',fill:'none',stroke:color,strokeWidth:a.contrast?2.5:1.9,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true,style:{flexShrink:0}},React.createElement('path',{d:paths[name]||paths.person}));
- const fallback:Record<string,string> = {check:'✓',help:'!',chevron:'›',menu:'☰',sidebar:'☰',close:'×',down:'⌄',up:'⌃',microphone:'🎙',send:'➤',speaker:'◖))',stop:'■',accessibility:'A+',history:'≡',search:'⌕',clock:'◷'};
- return <Text style={{fontSize:size,color}}>{fallback[name]??'+'}</Text>;
+ const fallback:Record<string,string> = {
+   home:'⌂',chat:'💬',check:'✓',help:'!',chevron:'›',menu:'☰',sidebar:'☰',close:'×',
+   down:'⌄',up:'⌃',microphone:'🎙',send:'➤',speaker:'◖))',stop:'■',accessibility:'A+',
+   history:'📋',search:'⌕',clock:'◷',pills:'💊',calendar:'📅',contacts:'📇',link:'🔗',
+   person:'👤',bell:'🔔',logout:'⇥',document:'📄',shield:'🛡',switchUser:'⇄',heart:'♥',grid:'▦',
+ };
+ return <Text accessible={false} importantForAccessibility="no" style={{fontSize:size,color}}>{fallback[name]??'+'}</Text>;
 }
 export function BrandMark({size=48}:{size?:number}){
  return <View style={{width:size,height:size,borderRadius:Math.round(size/3),overflow:'hidden',backgroundColor:'#FFF',borderWidth:1,borderColor:'#E3EAF2'}}>

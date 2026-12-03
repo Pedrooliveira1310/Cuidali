@@ -101,8 +101,8 @@ function SidebarItem({item,selected,collapsed,shortcut,onPress}:{
   );
 }
 
-function ShortcutGroup({title,items,screen,onNavigate,expanded,onToggle}:{
-  title: string; items: Entry[]; screen: string; expanded: boolean;
+function ShortcutGroup({title,icon,items,screen,onNavigate,expanded,onToggle}:{
+  title: string; icon: string; items: Entry[]; screen: string; expanded: boolean;
   onNavigate: (screen: string) => void; onToggle: () => void;
 }) {
   const id = useId();
@@ -112,7 +112,10 @@ function ShortcutGroup({title,items,screen,onNavigate,expanded,onToggle}:{
         accessibilityState={{expanded}} aria-expanded={expanded} aria-controls={id}
         onPress={onToggle}
         style={({pressed})=>[styles.groupToggle,pressed&&{backgroundColor:"#254F78"}]}>
-        <Text style={styles.groupTitle}>{title}</Text>
+        <View style={{flex:1,flexDirection:"row",alignItems:"center",gap:8}}>
+          <AppIcon name={icon} size={19} color={pale}/>
+          <Text style={styles.groupTitle}>{title}</Text>
+        </View>
         <AppIcon name={expanded?"up":"down"} size={17} color={pale}/>
       </Pressable>
       {expanded && <View nativeID={id} style={styles.groupItems}>
@@ -147,9 +150,9 @@ export function CareSidebar({name,caregiver,screen,onNavigate,collapsed=false,dr
         {caregiver&&!collapsed&&<SidebarItem item={account[0]}
           selected={screen==="Vínculos"} collapsed={false} shortcut onPress={()=>onNavigate("Vínculos")}/>}
         {!collapsed && <>
-          <ShortcutGroup title="Rotina de cuidados" items={routine} screen={screen} onNavigate={onNavigate}
+          <ShortcutGroup title="Rotina de cuidados" icon="grid" items={routine} screen={screen} onNavigate={onNavigate}
             expanded={routineOpen} onToggle={()=>setRoutineOpen(value=>!value)}/>
-          <ShortcutGroup title="Minha conta" items={caregiver?account.slice(1):account} screen={screen} onNavigate={onNavigate}
+          <ShortcutGroup title="Minha conta" icon="person" items={caregiver?account.slice(1):account} screen={screen} onNavigate={onNavigate}
             expanded={accountOpen} onToggle={()=>setAccountOpen(value=>!value)}/>
         </>}
       </ScrollView>
