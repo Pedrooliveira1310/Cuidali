@@ -89,6 +89,7 @@ public final class MainActivity extends Activity {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
 
     private WebView web;
+    private LaunchIntro launchIntro;
 
     private android.speech.tts.TextToSpeech voice;
 
@@ -112,6 +113,7 @@ public final class MainActivity extends Activity {
         String address = ReleaseConfig.SERVER.isEmpty() ? getPreferences(MODE_PRIVATE).getString("server", "") : ReleaseConfig.SERVER;
 
         if (address.isEmpty()) showSetup(address); else showApp(address);
+        if (state == null) launchIntro = LaunchIntro.show(this);
 
     }
 
@@ -600,6 +602,14 @@ public final class MainActivity extends Activity {
 
         super.onDestroy();
 
+    }
+
+    @Override protected void onPause() {
+        if (launchIntro != null) {
+            launchIntro.close();
+            launchIntro = null;
+        }
+        super.onPause();
     }
 
 }

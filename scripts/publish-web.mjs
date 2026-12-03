@@ -5,6 +5,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const source=path.resolve(root,process.argv[2]||'web-export');
 const destination=path.join(root,'backend/web');
 await cp(source,destination,{recursive:true});
+await cp(path.join(root,'mobile/android-package/res/raw/cuidali_intro.mp4'),path.join(destination,'cuidali-intro.mp4'));
 let html=await readFile(path.join(destination,'index.html'),'utf8');
 html=html.replace('<html lang="en">','<html lang="pt-BR">');
 html=html.replace('</head>',`<meta name="theme-color" content="#39639A"/>
@@ -12,6 +13,8 @@ html=html.replace('</head>',`<meta name="theme-color" content="#39639A"/>
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-brand.png?v=3"/>
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-brand.png?v=3"/>
 <link rel="manifest" href="/manifest.webmanifest?v=3"/>
+<link rel="stylesheet" href="/cuidali-intro.css"/>
+<script src="/cuidali-intro.js" defer></script>
 <style>:focus-visible { outline: 3px solid #18746b; outline-offset: 2px; } @media (prefers-contrast: more) { :focus-visible { outline-width: 4px; } } input::-ms-reveal { display: none; }</style>
 </head>`);
 html=html.replace('</body>','<script src="/push-client.js" defer></script><script src="/install.js" defer></script></body>');

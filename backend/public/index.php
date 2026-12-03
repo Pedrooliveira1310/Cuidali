@@ -1,5 +1,35 @@
 <?php
 declare(strict_types=1);
+function serveIntroVideo(string $file): void {
+    $size=filesize($file);
+    $start=0;
+    $end=$size-1;
+    $range=$_SERVER['HTTP_RANGE']??'';
+    header('Accept-Ranges: bytes');
+    if ($range!=='') {
+        if (!preg_match('/^bytes=(\d*)-(\d*)$/D',$range,$parts) || ($parts[1]==='' && ($parts[2]==='' || (int)$parts[2]===0))) {
+            http_response_code(416);
+            header("Content-Range: bytes */$size");
+            return;
+        }
+        if ($parts[1]==='') $start=max(0,$size-(int)$parts[2]);
+        else {
+            $start=(int)$parts[1];
+            if ($parts[2]!=='') $end=min($end,(int)$parts[2]);
+        }
+        if ($start>$end) {
+            http_response_code(416);
+            header("Content-Range: bytes */$size");
+            return;
+        }
+        http_response_code(206);
+        header("Content-Range: bytes $start-$end/$size");
+    }
+    $length=$end-$start+1;
+    header("Content-Length: $length");
+    echo file_get_contents($file,false,null,$start,$length);
+}
+
 $requestPath=parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH);
 $apiPath=preg_match('#^/(health|auth|me|links|link-codes|elders|notifications|push-tokens)(/|$)#',$requestPath);
 if (!$apiPath && $_SERVER['REQUEST_METHOD']==='GET') {
@@ -7,10 +37,13 @@ if (!$apiPath && $_SERVER['REQUEST_METHOD']==='GET') {
     $relative=$requestPath==='/'?'index.html':ltrim(rawurldecode($requestPath),'/');
     $file=$webRoot?realpath($webRoot.'/'.$relative):false;
     $ext=$file?strtolower(pathinfo($file,PATHINFO_EXTENSION)):'';
-    $types=['html'=>'text/html; charset=utf-8','js'=>'application/javascript; charset=utf-8','css'=>'text/css; charset=utf-8','json'=>'application/json','webmanifest'=>'application/manifest+json','svg'=>'image/svg+xml','png'=>'image/png','jpg'=>'image/jpeg','jpeg'=>'image/jpeg','woff2'=>'font/woff2','ico'=>'image/x-icon','apk'=>'application/vnd.android.package-archive'];
+    $types=['html'=>'text/html; charset=utf-8','js'=>'application/javascript; charset=utf-8','css'=>'text/css; charset=utf-8','json'=>'application/json','webmanifest'=>'application/manifest+json','svg'=>'image/svg+xml','png'=>'image/png','jpg'=>'image/jpeg','jpeg'=>'image/jpeg','woff2'=>'font/woff2','ico'=>'image/x-icon','apk'=>'application/vnd.android.package-archive','mp4'=>'video/mp4'];
     if($file&&str_starts_with($file,$webRoot.DIRECTORY_SEPARATOR)&&is_file($file)&&isset($types[$ext])) {
         header('Content-Type: '.$types[$ext]);header('X-Content-Type-Options: nosniff');
-        header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://firebaseinstallations.googleapis.com https://fcmregistrations.googleapis.com https://fcm.googleapis.com; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");header('Cache-Control: '.($ext==='html'||basename($file)==='sw.js'?'no-cache':'public, max-age=86400'));readfile($file);exit;
+        header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://firebaseinstallations.googleapis.com https://fcmregistrations.googleapis.com https://fcm.googleapis.com; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
+        header('Cache-Control: '.($ext==='html'||basename($file)==='sw.js'?'no-cache':'public, max-age=86400'));
+        if ($ext==='mp4') serveIntroVideo($file); else readfile($file);
+        exit;
     }
     http_response_code(404);header('Content-Type: text/plain; charset=utf-8');echo 'Página não encontrada.';exit;
 }
