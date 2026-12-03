@@ -1,86 +1,98 @@
-# Cuidali
+<p align="center">
+  <img src="mobile/assets/brand/logo-mark.png" alt="Logo do Cuidali" width="108" />
+</p>
 
-Aplicação de cuidado compartilhado para pessoas idosas e seus cuidadores. Site e APK usam a mesma interface React Native Web e a mesma API PHP com MySQL. O vínculo por código autoriza o compartilhamento de dados com múltiplos cuidadores.
+<h1 align="center">Cuidali</h1>
 
-## Entrega do TCC
+<p align="center">Medicamentos, consultas e pedidos de ajuda em uma rotina de cuidado compartilhada.</p>
 
-- [Abrir o Cuidali online](https://cuidali-production.up.railway.app/)
-- [Ler a documentação do TCC em PDF](Kannali_Cuidali_documentacao_v3.pdf)
-- [Consultar os testes, o roteiro de apresentação e as pendências](VALIDACAO.md)
+<p align="center">
+  <a href="https://cuidali-production.up.railway.app/"><strong>Experimentar o Cuidali</strong></a>
+  · <a href="Kannali_Cuidali_documentacao_v3.pdf">Ler o TCC em PDF</a>
+  · <a href="VALIDACAO.md">Ver testes e roteiro da banca</a>
+</p>
 
-Na tela inicial, use a demonstração para experimentar os perfis de pessoa idosa e cuidador com dados fictícios, sem criar conta.
+## Sobre o projeto
 
-A versão web de 2 de dezembro de 2026 inclui ajustes de rotina e edição no celular, listas responsivas nos registros, preferências de acessibilidade por perfil e acompanhamento de pedidos de ajuda nos dois perfis.
+O Cuidali é um Trabalho de Conclusão de Curso da equipe Kannali. A pessoa idosa pode organizar a própria rotina e escolher quem a acompanha. Com um vínculo criado por código temporário, cuidadores autorizados podem consultar os registros compartilhados, acompanhar as doses do dia e responder a pedidos de ajuda.
 
-## Recursos
+## Demonstração em 90 segundos
 
-- Cadastro e acesso por telefone ou e-mail cadastrado e senha, com perfis de pessoa idosa e cuidador.
-- Vínculos por código temporário e revogável.
-- Medicamentos com vários horários, período de uso e histórico preservado após desativação.
-- Consultas, contatos e escolha do contato principal.
-- Registro de dor com mapa corporal, intensidade e confirmação de visualização.
-- SOS persistente com acompanhamento e conclusão pelo cuidador, além de ligação pelo discador.
-- Monitor de atividade com limite configurável e deduplicação de alertas.
-- Assistente por texto e voz, consulta de dados e confirmação explícita da dose selecionada.
-- Lembretes ativos, integração com agenda e site instalável.
+Abra o [site publicado](https://cuidali-production.up.railway.app/) e use a seção **Demonstração**. Os dois perfis usam dados fictícios e podem ser explorados sem cadastro.
 
-## Desenvolvimento
+1. Entre como **Pessoa idosa** e confirme a próxima dose da rotina de Maria.
+2. Faça um pedido de ajuda simulado. Saia da demonstração e entre como **Cuidador** na mesma aba.
+3. Abra **Alertas**, assuma o pedido e volte ao perfil de Maria para conferir quem está acompanhando.
 
-Requer PHP 8.2+, MySQL 8 ou MariaDB, Node compatível com `mobile/package.json`. Copie `backend/.env.example` para `backend/.env` e preencha as variáveis de banco. Execute `php backend/migrate.php`, `php -S 127.0.0.1:8000 -t backend/public backend/public/index.php` e, em outro processo, `php backend/monitor.php --continuous`.
+## O que o Cuidali oferece
 
-A interface web compilada está em `backend/web`. Para recompilar, dentro de `mobile`, execute `npm ci`, `npm run typecheck` e `node node_modules/expo/bin/cli export --platform web --output-dir ../backend/web`. Preserve os arquivos de instalação PWA ao reconstruir o HTML.
+| Recurso | Como funciona |
+| --- | --- |
+| Medicamentos e consultas | Cadastre medicamentos com vários horários, confirme doses e acompanhe os compromissos no calendário. |
+| Vínculos e contatos | Compartilhe a rotina com cuidadores autorizados e escolha um contato principal para pedidos de ajuda. |
+| Registro de dor | Marque a região do corpo, indique a intensidade e inclua observações. O cuidador vinculado pode consultar o histórico e registrar que viu o relato. |
+| Pedidos de ajuda | A pessoa idosa acompanha o pedido pelo próprio painel. O cuidador pode assumir e concluir o atendimento. Também há um atalho para o discador. |
+| Acessibilidade | Preferências de leitura e exibição ficam separadas por perfil. Os registros se adaptam a telas menores. |
+| Assistente | Consulte informações da rotina por texto ou voz. A confirmação de uma dose exige uma ação explícita. |
 
-## Implantação
+## Como o projeto está organizado
 
-1. Configure um domínio e um servidor com Docker Compose. Aponte o DNS para o servidor e libere as portas 80 e 443.
-2. Copie `.env.example` para `.env`; defina domínio, e-mail administrativo e duas senhas fortes e diferentes para o banco.
-3. Execute `docker compose up -d --build`. O serviço app aplica as migrações; o Caddy fornece HTTPS; o monitor verifica inatividade a cada minuto.
-4. Verifique `https://SEU-DOMINIO/health` e os fluxos de cadastro, vínculo, cuidados e SOS com contas fictícias.
-5. Configure backups do banco, teste a restauração e mantenha a chave de assinatura Android sob controle da equipe.
+| Pasta | Conteúdo |
+| --- | --- |
+| [`mobile/`](mobile/) | Interface em Expo, React Native e TypeScript, compartilhada entre a web e o pacote Android. |
+| [`backend/`](backend/) | API em PHP com PDO e MySQL/MariaDB, migrações, monitor de atividade e versão web compilada. |
+| [`web-push/`](web-push/) | Código das notificações web com Firebase Cloud Messaging. |
+| [`deploy/`](deploy/) | Configuração de execução com Apache, Caddy e Docker. |
+| [`docs/`](docs/) | Referências da [API](docs/API.md), do [modelo de dados](docs/MODELO.md) e da [recuperação por e-mail](docs/CONFIGURAR-EMAIL.md). |
 
-O pacote também pode ser implantado em hospedagem PHP/MySQL. Sirva apenas `backend/public`, encaminhe as rotas para `index.php`, configure `COOKIE_SECURE=true` e agende `php backend/monitor.php` a cada minuto. Não exponha as pastas de configuração, banco, código ou testes.
+## Como rodar localmente
 
-No Railway, o Dockerfile serve o app na porta 80. Use MySQL como serviço separado, vincule as variáveis de conexão e execute o monitor como serviço separado. O ambiente está publicado com aplicação, banco e monitor separados.
+Para abrir a versão web incluída no repositório, você precisa de **PHP 8.2 ou superior com a extensão `pdo_mysql`** e um banco **MySQL 8 ou MariaDB**.
 
-## APK
+1. Clone o repositório e copie a configuração de exemplo.
 
-Dentro de `mobile`, execute:
+   ```powershell
+   git clone https://github.com/Pedrooliveira1310/Cuidali.git
+   cd Cuidali
+   Copy-Item backend/.env.example backend/.env
+   ```
+
+2. Crie um banco local vazio e configure `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` e `DB_PASSWORD` em `backend/.env`. Na raiz do projeto, aplique as migrações e inicie o servidor.
+
+   ```powershell
+   php backend/migrate.php
+   php -S 127.0.0.1:8000 -t backend/public backend/public/index.php
+   ```
+
+3. Abra [localhost:8000](http://127.0.0.1:8000/) ou consulte [`/health`](http://127.0.0.1:8000/health) para conferir a API e o banco. Para testar o monitor de atividade e o processamento da fila de avisos, rode `php backend/monitor.php --continuous` em outro terminal.
+
+### Recompilar a versão web
+
+Use uma versão do Node.js compatível com [`mobile/package.json`](mobile/package.json), como Node.js 24.3 ou superior da série 24. Os comandos abaixo devem ser iniciados na raiz do projeto.
 
 ```powershell
-.\android-package\build-apk.ps1 -Sdk 'CAMINHO-DO-SDK' -Java 'CAMINHO-DO-JDK' -ServerUrl 'https://SEU-DOMINIO' -OutputPath 'C:\entrega\Cuidali.apk'
+cd mobile
+npm ci
+npm run typecheck
+npm run export:web -- --output-dir ../web-export
+cd ..
+node scripts/publish-web.mjs web-export
 ```
 
-Com `ServerUrl`, o APK abre direto no serviço e oculta a configuração manual. A geração padrão usa a origem pública do Cuidali. Use a mesma chave para atualizar a instalação existente. O código-fonte distribuído não inclui a chave.
+O script de publicação copia os arquivos para `backend/web` e registra no HTML o manifesto, os ícones e os scripts usados pela versão instalável.
 
-O alvo Android é API 36. A assinatura é verificada pelo processo de geração. A aprovação de uma loja, a configuração de conta de distribuição e a validação física são etapas separadas.
+## Como verificar a entrega
 
-## Avisos em segundo plano
+Na conferência de **3 de dezembro de 2026**, passaram a verificação do TypeScript, **8 testes unitários** e **12 cenários no Chrome**. A página pública e o endpoint `/health` responderam com HTTP 200. O [relatório de validação](VALIDACAO.md) registra os cenários executados, o roteiro para a banca e as verificações pendentes em aparelhos físicos.
 
-O Android usa Firebase Cloud Messaging. O navegador usa Firebase Messaging com service worker e requer HTTPS e permissão de notificações. O servidor mantém fila com deduplicação e novas tentativas e verifica sessão e vínculo antes da entrega.
+| Verificação | Como executar |
+| --- | --- |
+| TypeScript e testes unitários | Em `mobile/`, rode `npm run typecheck` e `npm run test:unit`. |
+| Fluxos no navegador | Em `mobile/`, instale o Chromium com `npx playwright install chromium`. Configure `E2E_WEB_URL` e `E2E_API_URL` para o ambiente de teste e rode `npm run test:e2e`. |
+| Integração da API | Use um banco exclusivo com nome terminado em `_test` e rode `php backend/tests/integration.php` com `TEST_ALLOW_RESET=1`. A suíte limpa esse banco. |
 
-Configure FIREBASE_SERVICE_ACCOUNT_JSON como segredo no servidor e no monitor e APP_PUBLIC_URL com a origem pública. Não publique a chave privada. Para recompilar os scripts web, execute npm ci e node build-rollup.mjs em web-push. Preserve push-client.js e install.js no HTML.
+## Implantação e APK
 
-A nova entrega FCM em segundo plano está em validação no aparelho.
+O [`Dockerfile`](Dockerfile) serve a aplicação na porta 80. O [`compose.yaml`](compose.yaml) configura a execução com HTTPS via Caddy, banco e monitor. Os procedimentos de configuração do servidor, compilação do APK assinado e integração de notificações estão no [guia de operação](LEIA-ME.md).
 
-## Verificação
-
-- `npm run typecheck` e `npm run test:unit`, em `mobile`.
-- `php backend/tests/integration.php`: exige banco exclusivo terminado em `_test`, `TEST_ALLOW_RESET=1` e API correspondente. Apaga os dados desse banco.
-- `php backend/tests/release.php`: usa apenas banco terminado em `_test`; verifica SOS, permissões, aceite, inatividade e assistente com contas fictícias.
-- Testes de navegador: em `mobile`, defina `E2E_WEB_URL`, `E2E_API_URL` e `CHROMIUM_PATH`, depois execute `npm run test:e2e`.
-
-Não aponte os testes para um banco com dados de usuários. A instalação anterior no telefone já teve cadastro e login confirmados pelo usuário; a atualização atual precisa de validação de discador, áudio, agenda e avisos no aparelho.
-
-## Atualização de interface e conta
-
-O protótipo visual foi aplicado à interface. Pessoas idosas podem cadastrar e editar seus medicamentos e consultas. Meus dados permite editar o perfil e ativar biometria no Android. A recuperação usa e-mail e código de uso único; configure o emissor conforme [CONFIGURAR-EMAIL.md](docs/CONFIGURAR-EMAIL.md). O envio real depende de credenciais do provedor no servidor. Consulte VALIDACAO.md para resultados e limites de verificação.
-
-## Marca e atualização do site
-
-A logo original está em mobile/assets/prototype/logo.png. Os ícones derivados são gerados pelo script scripts/create-brand-icons.ps1, preservando o símbolo original. Após exportar o Expo para web-export, execute node scripts/publish-web.mjs web-export para atualizar o site preservando favicon, manifesto e notificações.
-
-## Assistente com IA
-
-Para usar o Cloudflare Workers AI, defina `CLOUDFLARE_ACCOUNT_ID` e `CLOUDFLARE_API_TOKEN` no backend. Se o Workers AI não estiver configurado, o backend aceita `OPENAI_API_KEY` com o modelo padrão `gpt-5-mini`, configurável por `OPENAI_ASSISTANT_MODEL`. O assistente envia a pergunta atual e, quando houver, a pergunta anterior da sessão para gerar uma resposta e identificar a intenção. O Cuidali verifica os dados de medicamentos, consultas e horários no servidor sem enviá-los ao provedor. A confirmação de dose exige uma ação explícita. Pedidos explícitos de socorro recebem encaminhamento imediato para SOS. Na indisponibilidade do provedor, o assistente usa as regras locais. A demonstração pública usa conversas simuladas.
-
-Em **Meus dados → Alterar senha**, a pessoa autenticada pode trocar a senha usando a atual. A recuperação quando a pessoa esqueceu a senha usa e-mail e requer um provedor transacional conforme [Configurar e-mail](docs/CONFIGURAR-EMAIL.md).
+E-mail transacional, notificações push e provedores externos do assistente usam configuração própria no servidor. Mantenha credenciais de implantação e chaves de assinatura fora do repositório.
